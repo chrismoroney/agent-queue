@@ -7,7 +7,7 @@ It has a queue, scheduler and board, with **Claude Code**, **Codex** and a **fak
 
 ## Run it
 
-Needs macOS or Linux, Node 22.12 or later, and git.
+Needs macOS or Linux, Node 22.13 or later, and git.
 
 ```bash
 npm install
