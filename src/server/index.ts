@@ -1,0 +1,63 @@
+import { mkdirSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { buildApp } from './app.ts';
+import { FakeProvider } from './providers/fake.ts';
+import type { Provider, ProviderMap } from './providers/types.ts';
+import { Scheduler } from './scheduler.ts';
+import { Store } from './store.ts';
+
+const HOST = '127.0.0.1';
+const port = Number(process.env.AGENT_QUEUE_PORT ?? 4747);
+const dev = process.argv.includes('--dev');
+const root = resolve(import.meta.dirname, '../..');
+
+const home = process.env.AGENT_QUEUE_HOME ?? join(homedir(), '.agent-queue');
+// Logs and prompts can be sensitive, so only this user can read the folder.
+mkdirSync(home, { recursive: true, mode: 0o700 });
+const dataDir = realpathSync(home);
+
+async function main() {
+  const store = new Store(join(dataDir, 'queue.db'));
+  const all: Provider[] = [new FakeProvider()];
+  const providers: ProviderMap = new Map(all.map((p) => [p.id, p]));
+  const scheduler = new Scheduler(store, providers, join(dataDir, 'worktrees'));
+  const app = buildApp({ store, scheduler, providers, port, webRoot: dev ? undefined : join(root, 'dist') });
+
+  if (dev) {
+    const { createServer } = await import('vite');
+    const vite = await createServer({
+      configFile: join(root, 'vite.config.ts'),
+      server: { middlewareMode: true, hmr: { server: app.server } },
+    });
+    app.setNotFoundHandler((request, reply) => {
+      reply.hijack();
+      vite.middlewares(request.raw, reply.raw);
+    });
+    app.addHook('onClose', () => vite.close());
+  }
+
+  await app.listen({ host: HOST, port });
+  await scheduler.start();
+  console.log(`Agent Queue is running at http://${HOST}:${port}`);
+
+  let stopping = false;
+  const stop = async () => {
+    if (stopping) return;
+    stopping = true;
+    console.log('Stopping agents. Their tasks go back in the queue.');
+    await scheduler.shutdown();
+    await app.close();
+    store.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  process.on('SIGHUP', stop);
+}
+
+main().catch((error: NodeJS.ErrnoException) => {
+  console.error(error.code === 'EADDRINUSE'
+    ? `Port ${port} is in use. Set AGENT_QUEUE_PORT to use another one.` : error.message);
+  process.exit(1);
+});

@@ -1,0 +1,95 @@
+import { execFile } from 'node:child_process';
+import { existsSync, realpathSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { promisify } from 'node:util';
+import type { DiffSummary } from '../shared/types.ts';
+
+const exec = promisify(execFile);
+
+/** Runs git with no shell. This app never calls merge, push or branch deletion. */
+async function git(cwd: string, args: string[], options: { timeout?: number; maxBuffer?: number } = {}) {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true' };
+  // Set when the server is itself started from a git hook; they would point git at the wrong repo.
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete env[key];
+  try {
+    const { stdout } = await exec('git', args, {
+      cwd, env, maxBuffer: options.maxBuffer ?? 64 * 1024 * 1024, timeout: options.timeout ?? 120_000,
+    });
+    return stdout;
+  } catch (error) {
+    const { stderr, stdout, message } = error as { stderr?: string; stdout?: string; message: string };
+    throw new Error(`git ${args[0]} failed: ${(stderr || stdout || message).trim()}`);
+  }
+}
+
+async function succeeds(cwd: string, args: string[]) {
+  return git(cwd, args).then(() => true, () => false);
+}
+
+export const branchExists = (repo: string, branch: string) =>
+  succeeds(repo, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]);
+
+/** Returns the repo's real top-level path, or throws a message for the user. */
+export async function validateRepo(path: string, baseBranch: string): Promise<string> {
+  if (!existsSync(path)) throw new Error(`Folder not found: ${path}`);
+  let top: string;
+  try {
+    top = (await git(path, ['rev-parse', '--show-toplevel'])).trim();
+  } catch {
+    throw new Error(`Not a git repository: ${path}`);
+  }
+  if (realpathSync(top) !== realpathSync(path)) throw new Error(`Use the top folder of the repository: ${top}`);
+  if (!(await branchExists(top, baseBranch))) throw new Error(`No local branch named "${baseBranch}" in ${top}`);
+  return top;
+}
+
+export async function branchTip(repo: string, branch: string) {
+  return (await git(repo, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`])).trim();
+}
+
+/**
+ * Makes the worktree, or picks up one left by an earlier run. Safe to call again
+ * after a crash. Returns true if the worktree is new.
+ */
+export async function ensureWorktree(repo: string, path: string, branch: string, startCommit: string): Promise<boolean> {
+  if (existsSync(path)) {
+    const top = await git(path, ['rev-parse', '--show-toplevel']).catch(() => '');
+    if (top && realpathSync(top.trim()) === realpathSync(path)) {
+      // Nothing else is using this worktree, so a lock can only be from a stopped process.
+      const lock = (await git(path, ['rev-parse', '--git-path', 'index.lock'])).trim();
+      rmSync(resolve(path, lock), { force: true });
+      return false;
+    }
+    throw new Error(`${path} exists but is not this task's worktree. Move it away, then retry.`);
+  }
+  await git(repo, ['worktree', 'prune']);
+  if (await branchExists(repo, branch)) await git(repo, ['worktree', 'add', path, branch]);
+  else await git(repo, ['worktree', 'add', '--no-track', '-b', branch, path, startCommit]);
+  return true;
+}
+
+export async function currentBranch(worktree: string) {
+  return (await git(worktree, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '')).trim();
+}
+
+/** Commits everything in the worktree. Returns false if there was nothing to commit. */
+export async function commitAll(worktree: string, message: string): Promise<boolean> {
+  await git(worktree, ['add', '-A']);
+  if (await succeeds(worktree, ['diff', '--cached', '--quiet'])) return false;
+  // The repo's own commit hooks run, and may be slow.
+  await git(worktree, ['commit', '-m', message], { timeout: 5 * 60_000 });
+  return true;
+}
+
+export async function diffSummary(repo: string, from: string, to: string): Promise<DiffSummary> {
+  const out = await git(repo, ['diff', '--shortstat', '--no-ext-diff', from, to, '--']);
+  const count = (pattern: RegExp) => Number(pattern.exec(out)?.[1] ?? 0);
+  return {
+    files: count(/(\d+) files? changed/),
+    insertions: count(/(\d+) insertion/),
+    deletions: count(/(\d+) deletion/),
+  };
+}
+
+export const diffText = (repo: string, from: string, to: string) =>
+  git(repo, ['diff', '--no-ext-diff', '--no-textconv', '--no-color', from, to, '--']);

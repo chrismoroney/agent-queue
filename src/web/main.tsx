@@ -1,0 +1,66 @@
+import { StrictMode, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { useAction, useBoard, call } from './api.ts';
+import { Board } from './Board.tsx';
+import { time } from './format.ts';
+import { Projects } from './Projects.tsx';
+import './style.css';
+import { TaskPage } from './TaskPage.tsx';
+
+function useHash() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const update = () => { setHash(location.hash); scrollTo(0, 0); };
+    addEventListener('hashchange', update);
+    return () => removeEventListener('hashchange', update);
+  }, []);
+  return hash;
+}
+
+function App() {
+  const { board, connected } = useBoard();
+  const hash = useHash();
+  const { error, run } = useAction();
+  const taskId = Number(/^#\/task\/(\d+)$/.exec(hash)?.[1]);
+  const onProjects = hash === '#/projects';
+
+  return (
+    <>
+      <header className="top">
+        <h1><a href="#/">Agent Queue</a></h1>
+        <nav>
+          <a href="#/" aria-current={!onProjects && !taskId ? 'page' : undefined}>Board</a>
+          <a href="#/projects" aria-current={onProjects ? 'page' : undefined}>Projects</a>
+        </nav>
+        {board && (
+          <label className="inline end">
+            Run at once
+            <select
+              value={board.settings.maxConcurrent}
+              onChange={(e) => run(() => call('PUT', '/api/settings', { maxConcurrent: Number(e.target.value) }))}
+            >
+              {[...new Set([1, 2, 3, 4, 6, 8, board.settings.maxConcurrent])].sort((a, b) => a - b)
+                .map((n) => <option key={n}>{n}</option>)}
+            </select>
+          </label>
+        )}
+      </header>
+      <main>
+        {error && <p className="notice bad" role="alert">{error}</p>}
+        {!connected && <p className="notice bad" role="status">Lost the connection to the server. Reconnecting…</p>}
+        {board?.providers.filter((p) => p.pausedUntil).map((p) => (
+          <p className="notice warn" key={p.id}>
+            <span><strong>{p.label} is paused</strong> until {time(p.pausedUntil!)}. {p.pauseReason}</span>
+            <button onClick={() => run(() => call('POST', `/api/providers/${p.id}/resume`))}>Resume now</button>
+          </p>
+        ))}
+        {!board ? (connected && <p className="muted">Loading…</p>)
+          : taskId ? <TaskPage key={taskId} id={taskId} board={board} />
+          : onProjects || board.projects.length === 0 ? <Projects board={board} />
+          : <Board board={board} />}
+      </main>
+    </>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

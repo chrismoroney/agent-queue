@@ -1,0 +1,120 @@
+export const PROVIDER_IDS = ['claude', 'codex', 'fake'] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
+
+export type TaskStatus = 'queued' | 'running' | 'checking' | 'done' | 'failed' | 'needs_me';
+
+export type RunStatus =
+  | 'running'
+  | 'checking'
+  | 'succeeded'
+  | 'check_failed'
+  | 'failed'
+  | 'cancelled'
+  | 'timed_out'
+  /** The server stopped while this run was going. */
+  | 'interrupted'
+  /** The provider reported a usage limit. */
+  | 'limited';
+
+export interface Project {
+  id: number;
+  name: string;
+  repoPath: string;
+  baseBranch: string;
+  setupCommand: string;
+  checkCommand: string;
+  allowedProviders: ProviderId[];
+  defaultProvider: ProviderId;
+}
+export type ProjectInput = Omit<Project, 'id'>;
+
+export interface Task {
+  id: number;
+  projectId: number;
+  title: string;
+  prompt: string;
+  provider: ProviderId;
+  dependsOn: number | null;
+  independent: boolean;
+  /** Higher runs first. */
+  priority: number;
+  timeLimitMinutes: number;
+  status: TaskStatus;
+  /** Why the task is in its current status, in words for the user. */
+  statusReason: string;
+  branch: string | null;
+  worktree: string | null;
+  /** The commit the task's branch started from. */
+  baseCommit: string | null;
+  sessionId: string | null;
+  setupDone: boolean;
+  /** The one automatic retry after a failed check has been used. */
+  autoRetried: boolean;
+  /** Stopped while checking, so the agent need not run again. */
+  resumeAtCheck: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Usage {
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+}
+
+export interface DiffSummary {
+  files: number;
+  insertions: number;
+  deletions: number;
+}
+
+export interface Run {
+  id: number;
+  taskId: number;
+  provider: ProviderId;
+  status: RunStatus;
+  branch: string | null;
+  startedAt: number;
+  endedAt: number | null;
+  diffSummary: DiffSummary | null;
+  checkResult: 'passed' | 'failed' | 'skipped' | null;
+  checkOutput: string;
+  usage: Usage | null;
+  error: string;
+  /** The live child process, kept so a restarted server can stop it. */
+  pid: number | null;
+  pidStarted: string | null;
+}
+
+export type LogKind = 'system' | 'setup' | 'agent' | 'tool' | 'error' | 'check';
+export interface LogLine {
+  id: number;
+  runId: number;
+  at: number;
+  kind: LogKind;
+  text: string;
+}
+
+export interface ProviderState {
+  id: ProviderId;
+  label: string;
+  pausedUntil: number | null;
+  pauseReason: string;
+}
+
+export interface BoardTask extends Task {
+  /** For queued tasks: what it is waiting for, or '' if nothing. */
+  waitingFor: string;
+  lastRun: Run | null;
+}
+
+export interface BoardState {
+  projects: Project[];
+  tasks: BoardTask[];
+  providers: ProviderState[];
+  settings: Settings;
+}
+
+export interface Settings {
+  maxConcurrent: number;
+}

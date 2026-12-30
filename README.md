@@ -1,0 +1,58 @@
+# Agent Queue
+
+A local web app that runs a backlog of coding prompts across your git projects.
+Each task gets its own branch and worktree. Nothing is ever merged, pushed or deleted for you.
+
+Built so far: the queue, scheduler and board, with a **fake** agent. Claude Code and Codex come next.
+
+## Run it
+
+Needs macOS or Linux, Node 22.12 or later, and git.
+
+```bash
+npm install
+npm start
+```
+
+Open http://127.0.0.1:4747. For development, `npm run dev` reloads the UI as you edit;
+restart it after changing the server. `npm test` runs the tests.
+
+| Variable | Default | |
+|---|---|---|
+| `AGENT_QUEUE_PORT` | `4747` | Port on 127.0.0.1 |
+| `AGENT_QUEUE_HOME` | `~/.agent-queue` | Database, logs and worktrees |
+
+## How tasks run
+
+1. A branch `agent-queue/<id>-<title>` and its worktree are made from the project's base branch,
+   or from the branch of the task it depends on.
+2. The setup command runs once in the new worktree.
+3. The agent works, and Agent Queue commits the result.
+4. The check command runs. If it fails, the agent gets one more try with the output,
+   then the task becomes "Needs me".
+
+Tasks in a project run one at a time, by priority and then age, unless marked independent.
+A task does not see an earlier task's changes unless it depends on it.
+The time limit covers one start of a task, from setup to the last check.
+
+Files that setup or the check create are committed too unless git ignores them,
+so keep things like `node_modules` in `.gitignore`.
+
+Worktrees stay until you remove them with `git worktree remove <path>`. The branch is kept.
+
+## Try the fake agent
+
+Put a tag in the prompt: `[fake:fail]`, `[fake:limit]`, `[fake:slow]`, `[fake:nochange]`,
+`[fake:broken]` or `[fake:broken-once]`. For the last two, set the project's check command to
+`test ! -f BROKEN`.
+
+## Add tasks from other tools
+
+```bash
+curl http://127.0.0.1:4747/api/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"project": "my-project", "prompt": "Fix the typo in the README"}'
+```
+
+`project` is a name or id. Optional: `title`, `provider`, `dependsOn` (a task id),
+`independent`, `priority`, `timeLimitMinutes`.
