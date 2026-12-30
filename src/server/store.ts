@@ -1,5 +1,5 @@
-import Database from 'better-sqlite3';
 import { EventEmitter } from 'node:events';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type {
   LogKind, LogLine, Project, ProjectInput, ProviderId, Run, Settings, Task,
 } from '../shared/types.ts';
@@ -74,10 +74,11 @@ const JSON_COLUMNS = new Set(['allowedProviders', 'diffSummary', 'usage']);
 const BOOL_COLUMNS = new Set(['independent', 'setupDone', 'autoRetried', 'resumeAtCheck']);
 const MAX_LOG_TEXT = 20_000;
 
-type Row = Record<string, unknown>;
+type Row = Record<string, SQLInputValue>;
+const SQLITE_BUSY = 5;
 
 function fromRow<T>(row: unknown): T {
-  const out: Row = {};
+  const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row as Row)) {
     out[key] = BOOL_COLUMNS.has(key) ? value === 1
       : JSON_COLUMNS.has(key) && typeof value === 'string' ? JSON.parse(value)
@@ -101,24 +102,23 @@ export type NewTask = Pick<Task,
 
 /** Emits 'change' when board data changes, and 'log' (line, taskId) for each new log line. */
 export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> {
-  private db: Database.Database;
+  private db: DatabaseSync;
 
   constructor(file: string) {
     super();
     this.setMaxListeners(0);
-    this.db = new Database(file, { timeout: 500 });
+    this.db = new DatabaseSync(file);
     try {
       // An exclusive lock keeps a second server from running the same queue.
       // SQLite releases it even if this process crashes.
-      this.db.pragma('locking_mode = EXCLUSIVE');
-      this.db.pragma('journal_mode = WAL');
-      this.db.pragma('synchronous = NORMAL');
-      this.db.pragma('foreign_keys = ON');
+      this.db.exec(`PRAGMA busy_timeout = 500; PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;`);
       this.db.exec(SCHEMA);
       this.db.exec('BEGIN EXCLUSIVE; COMMIT');
     } catch (error) {
       this.db.close();
-      if ((error as { code?: string }).code?.startsWith('SQLITE_BUSY')) {
+      // The low byte is the main error code. The rest is detail.
+      if (((error as { errcode?: number }).errcode ?? 0) % 256 === SQLITE_BUSY) {
         throw new Error('Agent Queue is already running with this data folder.');
       }
       throw error;
@@ -141,11 +141,11 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
     this.db.prepare(`UPDATE ${table} SET ${sets} WHERE id=@id`).run({ ...row, id });
   }
 
-  private all<T>(sql: string, ...args: unknown[]): T[] {
+  private all<T>(sql: string, ...args: SQLInputValue[]): T[] {
     return this.db.prepare(sql).all(...args).map((row) => fromRow<T>(row));
   }
 
-  private one<T>(sql: string, ...args: unknown[]): T | undefined {
+  private one<T>(sql: string, ...args: SQLInputValue[]): T | undefined {
     const row = this.db.prepare(sql).get(...args);
     return row === undefined ? undefined : fromRow<T>(row);
   }
