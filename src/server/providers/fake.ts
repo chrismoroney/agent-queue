@@ -37,7 +37,7 @@ export class FakeProvider implements Provider {
     }
 
     if (mode === 'limit' && !sessionId) {
-      yield { type: 'limit', message: 'Pretend usage limit reached' };
+      yield { type: 'unavailable', message: 'Pretend usage limit reached' };
       return yield { type: 'result', ok: false, message: 'Pretend usage limit reached' };
     }
     if (mode === 'fail') return yield { type: 'result', ok: false, message: 'Pretend agent error' };

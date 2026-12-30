@@ -14,7 +14,7 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = { claude: 'Claude Cod
 
 export const RUN_LABELS: Record<RunStatus, string> = {
   running: 'Running', checking: 'Checking', succeeded: 'Succeeded', check_failed: 'Check failed', failed: 'Failed',
-  cancelled: 'Cancelled', timed_out: 'Timed out', interrupted: 'Interrupted', limited: 'Usage limit',
+  cancelled: 'Cancelled', timed_out: 'Timed out', interrupted: 'Interrupted', limited: 'Provider unavailable',
 };
 
 export const time = (ms: number) =>

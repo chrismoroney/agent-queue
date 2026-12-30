@@ -3,7 +3,7 @@
 A local web app that runs a backlog of coding prompts across your git projects.
 Each task gets its own branch and worktree. Nothing is ever merged, pushed or deleted for you.
 
-Built so far: the queue, scheduler and board, with a **fake** agent. Claude Code and Codex come next.
+Built so far: the queue, scheduler and board, with **Claude Code** and a **fake** agent. Codex comes next.
 
 ## Run it
 
@@ -39,6 +39,21 @@ Files that setup or the check create are committed too unless git ignores them,
 so keep things like `node_modules` in `.gitignore`.
 
 Worktrees stay until you remove them with `git worktree remove <path>`. The branch is kept.
+
+## Claude Code
+
+Agent Queue runs your own `claude` command with its existing login. Run `claude` once by itself
+to sign in, and keep it up to date (`claude update`): this needs version 2.1.259 or later.
+
+- It uses `auto` mode, where a safety classifier reviews risky actions, and anything that would
+  need your approval is denied. Auto mode lowers the risk of unattended work but does not remove it.
+- Pushing, merging and deleting branches are denied as well.
+- Your user and project settings, hooks and MCP servers load as usual, even in a repo you have
+  never opened in Claude Code. Only add projects you trust.
+- If `ANTHROPIC_API_KEY` is set where you start Agent Queue, Claude Code uses it instead of your
+  subscription. The task's log says so.
+- At a usage limit, Claude's tasks pause until the reset time. If Claude is signed out or missing,
+  they pause for 30 minutes at a time. **Resume now** on the board retries at once.
 
 ## Try the fake agent
 

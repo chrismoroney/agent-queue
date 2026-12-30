@@ -13,7 +13,7 @@ export type RunStatus =
   | 'timed_out'
   /** The server stopped while this run was going. */
   | 'interrupted'
-  /** The provider reported a usage limit. */
+  /** The provider hit a usage limit, or has no working login. */
   | 'limited';
 
 export interface Project {

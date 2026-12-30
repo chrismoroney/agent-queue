@@ -293,12 +293,16 @@ export class Scheduler {
     const provider = this.providers.get(task.provider);
     if (!provider) throw new Stop('failed', 'needs_me', `The ${task.provider} provider is not available.`);
 
-    const agent = provider.start({ prompt, cwd: task.worktree!, sessionId: task.sessionId });
+    // Starting over changes both the branch and the session, so the branch finds the session's runs.
+    const sessionCostUsd = this.store.listRuns(task.id)
+      .filter((r) => r.branch === task.branch)
+      .reduce((total, r) => total + (r.usage?.costUsd ?? 0), 0);
+    const agent = provider.start({ prompt, cwd: task.worktree!, sessionId: task.sessionId, sessionCostUsd });
     const cancel = () => agent.cancel();
     signal.addEventListener('abort', cancel, { once: true });
     if (signal.aborted) cancel();
 
-    let limit: { message: string; resetsAt?: number } | undefined;
+    let unavailable: { message: string; resetsAt?: number } | undefined;
     let result = { ok: false, message: 'The agent stopped without a result.' };
     let usage: Usage | undefined;
     const tracking: Promise<void>[] = [];
@@ -314,7 +318,7 @@ export class Scheduler {
             usage = { ...usage, ...event.usage };
             this.store.updateRun(run.id, { usage });
             break;
-          case 'limit': limit = event; break;
+          case 'unavailable': unavailable = event; break;
           case 'result': result = event; break;
         }
       }
@@ -324,11 +328,11 @@ export class Scheduler {
     }
     this.checkSignal(signal);
     if (result.ok) return;
-    if (limit) {
+    if (unavailable) {
       const now = Date.now();
-      const until = limit.resetsAt ? Math.max(limit.resetsAt, now + 60_000) : now + DEFAULT_PAUSE_MS;
-      this.store.setPause(task.provider, until, limit.message);
-      throw new Stop('limited', 'queued', 'Requeued because the provider hit its usage limit.');
+      const until = unavailable.resetsAt ? Math.max(unavailable.resetsAt, now + 60_000) : now + DEFAULT_PAUSE_MS;
+      this.store.setPause(task.provider, until, unavailable.message);
+      throw new Stop('limited', 'queued', `Requeued because ${provider.label} was not available. ${unavailable.message}`);
     }
     throw new Stop('failed', 'failed', result.message);
   }

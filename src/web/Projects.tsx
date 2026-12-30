@@ -37,11 +37,12 @@ export function Projects({ board }: { board: BoardState }) {
 
 function ProjectForm({ board, project, onClose }: { board: BoardState; project?: Project; onClose: () => void }) {
   const first = board.providers[0]!.id;
+  const real = board.providers.map((p) => p.id).filter((id) => id !== 'fake');
   const [form, setForm] = useState<ProjectInput>(() => {
     if (!project) {
       return {
         name: '', repoPath: '', baseBranch: 'main', setupCommand: '', checkCommand: '',
-        allowedProviders: board.providers.map((p) => p.id), defaultProvider: first,
+        allowedProviders: real, defaultProvider: first,
       };
     }
     const { id: _, ...input } = project;

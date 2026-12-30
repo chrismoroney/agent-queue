@@ -6,6 +6,8 @@ export interface StartOptions {
   cwd: string;
   /** Continue this earlier session instead of starting a new one. */
   sessionId: string | null;
+  /** What earlier runs of that session cost, for providers that report a running total. */
+  sessionCostUsd: number;
 }
 
 export type ProviderEvent =
@@ -13,8 +15,11 @@ export type ProviderEvent =
   | { type: 'session'; sessionId: string }
   | { type: 'log'; kind: LogKind; text: string }
   | { type: 'usage'; usage: Usage }
-  /** The account's usage limit was hit. `resetsAt` is in ms, if the provider said. */
-  | { type: 'limit'; message: string; resetsAt?: number }
+  /**
+   * No task can use this provider for now: a usage limit, or a missing login.
+   * `resetsAt` is in ms, if the provider said.
+   */
+  | { type: 'unavailable'; message: string; resetsAt?: number }
   /** Always the last event. */
   | { type: 'result'; ok: boolean; message: string };
 
