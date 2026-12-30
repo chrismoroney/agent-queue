@@ -7,8 +7,8 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "start": "vite build && tsx --disable-warning=ExperimentalWarning src/server/index.ts",
-    "dev": "tsx --disable-warning=ExperimentalWarning src/server/index.ts --dev",
+    "start": "node check-node.js && vite build && tsx --disable-warning=ExperimentalWarning src/server/index.ts",
+    "dev": "node check-node.js && tsx --disable-warning=ExperimentalWarning src/server/index.ts --dev",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
