@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, vi } from 'vitest';
 import type { ProjectInput, Task, TaskStatus } from '../src/shared/types.ts';
 import { FakeProvider } from '../src/server/providers/fake.ts';
-import type { Provider, ProviderMap } from '../src/server/providers/types.ts';
+import type { Provider, ProviderEvent, ProviderMap, StartOptions } from '../src/server/providers/types.ts';
 import { Scheduler } from '../src/server/scheduler.ts';
 import { Store, type NewTask } from '../src/server/store.ts';
 
@@ -34,6 +34,29 @@ export function makeRepo(dir: string, name = 'repo') {
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', 'first');
   return repo;
+}
+
+/** A stand-in for an agent's command that records how it was called, then runs `body`. */
+export function stubCli(body: string) {
+  const dir = tempDir();
+  const file = join(dir, 'agent');
+  writeFileSync(file, `#!${process.execPath}
+const fs = require('fs');
+const args = process.argv.slice(2);
+const input = fs.readFileSync(0, 'utf8');
+fs.appendFileSync(${JSON.stringify(join(dir, 'calls'))}, JSON.stringify({ args, input, cwd: process.cwd() }) + '\\n');
+const print = (m) => console.log(JSON.stringify(m));
+${body}`);
+  chmodSync(file, 0o755);
+  const calls = () => readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  return { file, dir, calls };
+}
+
+/** Runs a provider to the end and returns everything it reported. */
+export async function collect(provider: Provider, options: Partial<StartOptions> & { cwd: string }) {
+  const events: ProviderEvent[] = [];
+  for await (const e of provider.start({ prompt: 'p', sessionId: null, sessionUsage: {}, ...options }).events) events.push(e);
+  return events;
 }
 
 export class Harness {

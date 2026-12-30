@@ -294,10 +294,14 @@ export class Scheduler {
     if (!provider) throw new Stop('failed', 'needs_me', `The ${task.provider} provider is not available.`);
 
     // Starting over changes both the branch and the session, so the branch finds the session's runs.
-    const sessionCostUsd = this.store.listRuns(task.id)
-      .filter((r) => r.branch === task.branch)
-      .reduce((total, r) => total + (r.usage?.costUsd ?? 0), 0);
-    const agent = provider.start({ prompt, cwd: task.worktree!, sessionId: task.sessionId, sessionCostUsd });
+    const sessionUsage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
+    for (const { branch, usage } of this.store.listRuns(task.id)) {
+      if (branch !== task.branch) continue;
+      sessionUsage.inputTokens += usage?.inputTokens ?? 0;
+      sessionUsage.outputTokens += usage?.outputTokens ?? 0;
+      sessionUsage.costUsd += usage?.costUsd ?? 0;
+    }
+    const agent = provider.start({ prompt, cwd: task.worktree!, sessionId: task.sessionId, sessionUsage });
     const cancel = () => agent.cancel();
     signal.addEventListener('abort', cancel, { once: true });
     if (signal.aborted) cancel();

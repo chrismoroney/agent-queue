@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildApp } from './app.ts';
 import { ClaudeProvider } from './providers/claude.ts';
+import { CodexProvider } from './providers/codex.ts';
 import { FakeProvider } from './providers/fake.ts';
 import type { Provider, ProviderMap } from './providers/types.ts';
 import { Scheduler } from './scheduler.ts';
@@ -20,7 +21,7 @@ const dataDir = realpathSync(home);
 
 async function main() {
   const store = new Store(join(dataDir, 'queue.db'));
-  const all: Provider[] = [new ClaudeProvider(), new FakeProvider()];
+  const all: Provider[] = [new ClaudeProvider(), new CodexProvider(), new FakeProvider()];
   const providers: ProviderMap = new Map(all.map((p) => [p.id, p]));
   const scheduler = new Scheduler(store, providers, join(dataDir, 'worktrees'));
   const app = buildApp({ store, scheduler, providers, port, webRoot: dev ? undefined : join(root, 'dist') });

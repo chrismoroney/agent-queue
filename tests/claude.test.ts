@@ -1,9 +1,6 @@
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ClaudeParser, ClaudeProvider } from '../src/server/providers/claude.ts';
-import type { ProviderEvent, StartOptions } from '../src/server/providers/types.ts';
-import { Harness, tempDir } from './helpers.ts';
+import { collect, Harness, stubCli, tempDir } from './helpers.ts';
 
 // Shapes copied from a real run of Claude Code 2.1.358.
 const INIT = { type: 'system', subtype: 'init', session_id: 's1', model: 'some-model', permissionMode: 'auto', apiKeySource: 'none', claude_code_version: '2.1.358' };
@@ -20,28 +17,7 @@ function parse(messages: object[], code = 0, errors = '', parser = new ClaudePar
   return [...messages.flatMap((m) => parser.message(m)), ...parser.finish(code, errors)];
 }
 
-/** A stand-in for `claude` that records how it was called, then runs `body`. */
-function stub(body: string) {
-  const dir = tempDir();
-  const file = join(dir, 'claude');
-  writeFileSync(file, `#!${process.execPath}
-const fs = require('fs');
-const args = process.argv.slice(2);
-const input = fs.readFileSync(0, 'utf8');
-fs.appendFileSync(${JSON.stringify(join(dir, 'calls'))}, JSON.stringify({ args, input, cwd: process.cwd() }) + '\\n');
-const print = (m) => console.log(JSON.stringify(m));
-const INIT = ${JSON.stringify(INIT)}, RESULT = ${JSON.stringify(RESULT)};
-${body}`);
-  chmodSync(file, 0o755);
-  const calls = () => readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  return { file, dir, calls };
-}
-
-async function collect(provider: ClaudeProvider, options: Partial<StartOptions> & { cwd: string }) {
-  const events: ProviderEvent[] = [];
-  for await (const e of provider.start({ prompt: 'p', sessionId: null, sessionCostUsd: 0, ...options }).events) events.push(e);
-  return events;
-}
+const stub = (body: string) => stubCli(`const INIT = ${JSON.stringify(INIT)}, RESULT = ${JSON.stringify(RESULT)};\n${body}`);
 
 describe('reading the stream', () => {
   it('reports the session, activity, usage and result', () => {
@@ -127,7 +103,7 @@ describe('starting the command', () => {
       process.exit(1);
     }
     print(INIT); print(RESULT);`);
-    const events = await collect(new ClaudeProvider(claude.file), { cwd: claude.dir, sessionId: 'old', sessionCostUsd: 1 });
+    const events = await collect(new ClaudeProvider(claude.file), { cwd: claude.dir, sessionId: 'old', sessionUsage: { costUsd: 1 } });
     expect(claude.calls()).toHaveLength(2);
     expect(events.filter((e) => e.type === 'result')).toEqual([{ type: 'result', ok: true, message: 'Did it.' }]);
     expect(events.filter((e) => e.type === 'usage').at(-1)).toMatchObject({ usage: { costUsd: 0.25 } });

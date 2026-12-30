@@ -3,7 +3,7 @@
 A local web app that runs a backlog of coding prompts across your git projects.
 Each task gets its own branch and worktree. Nothing is ever merged, pushed or deleted for you.
 
-Built so far: the queue, scheduler and board, with **Claude Code** and a **fake** agent. Codex comes next.
+It has a queue, scheduler and board, with **Claude Code**, **Codex** and a **fake** agent.
 
 ## Run it
 
@@ -54,6 +54,20 @@ to sign in, and keep it up to date (`claude update`): this needs version 2.1.259
   subscription. The task's log says so.
 - At a usage limit, Claude's tasks pause until the reset time. If Claude is signed out or missing,
   they pause for 30 minutes at a time. **Resume now** on the board retries at once.
+
+## Codex
+
+Agent Queue runs your own `codex` command with its existing login. Sign in once with `codex login`.
+It was built against Codex 0.180.0.
+
+- It uses the `workspace-write` sandbox: commands can write only to the task's worktree and the
+  system's temporary folders, and git data is read-only. Keep your projects out of `/tmp`.
+- Commands have no network access, whatever your Codex settings say, and Codex cannot ask to leave
+  the sandbox. Put anything that needs a download in the project's setup command.
+  Codex's own web search tool follows your Codex settings.
+- Codex loads a project's own Codex settings and MCP servers only if you have trusted that project.
+- At a usage limit, Codex's tasks pause until the time in Codex's message. If Codex is signed out or
+  missing, they pause for 30 minutes at a time.
 
 ## Try the fake agent
 

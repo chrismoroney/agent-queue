@@ -6,8 +6,8 @@ export interface StartOptions {
   cwd: string;
   /** Continue this earlier session instead of starting a new one. */
   sessionId: string | null;
-  /** What earlier runs of that session cost, for providers that report a running total. */
-  sessionCostUsd: number;
+  /** What earlier runs of that session used, for providers that report a running total. */
+  sessionUsage: Usage;
 }
 
 export type ProviderEvent =

@@ -1,5 +1,5 @@
 import { runProcess } from '../process.ts';
-import type { ProviderEvent, ProviderRun } from './types.ts';
+import type { ProviderEvent, ProviderRun, StartOptions } from './types.ts';
 
 type ResultEvent = Extract<ProviderEvent, { type: 'result' }>;
 
@@ -20,6 +20,38 @@ export interface CliCommand {
 }
 
 const ERROR_TAIL = 4000;
+const MAX_OUTPUT = 1500;
+
+/** Told to every agent, whichever CLI it runs in. */
+export const INSTRUCTIONS = `You are running unattended from a task queue, in a git worktree made for this task. \
+Nobody can answer questions, so make reasonable choices and say what you chose. \
+Stay on the current branch. Do not commit, merge, push, or delete branches: the queue commits your work when you finish.`;
+
+export const shorten = (text: string) => (text.length > MAX_OUTPUT ? `${text.slice(0, MAX_OUTPUT)}\n…` : text);
+
+/**
+ * Resumes a session, or starts a new one if the CLI no longer has it. That is safe
+ * because every prompt includes the whole task.
+ */
+export function withSessionFallback(
+  options: StartOptions, missing: RegExp, start: (options: StartOptions) => ProviderRun,
+): ProviderRun {
+  let run = start(options);
+  let cancelled = false;
+  async function* events(): AsyncGenerator<ProviderEvent> {
+    for await (const event of run.events) {
+      if (event.type === 'result' && !event.ok && options.sessionId && missing.test(event.message)) {
+        yield { type: 'log', kind: 'system', text: 'The earlier session is gone. Starting a new one.' };
+        run = start({ ...options, sessionId: null });
+        if (cancelled) run.cancel();
+        yield* run.events;
+        return;
+      }
+      yield event;
+    }
+  }
+  return { events: events(), cancel: () => { cancelled = true; run.cancel(); } };
+}
 
 /** Runs a command-line agent that prints one JSON object per line. */
 export function runCli(command: CliCommand, parser: CliParser): ProviderRun {

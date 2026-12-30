@@ -1,12 +1,8 @@
 import type { Usage } from '../../shared/types.ts';
-import { runCli, type CliParser } from './cli.ts';
+import { INSTRUCTIONS, runCli, shorten, withSessionFallback, type CliParser } from './cli.ts';
 import type { Provider, ProviderEvent, ProviderRun, StartOptions } from './types.ts';
 
 const MODE = 'auto';
-
-const INSTRUCTIONS = `You are running unattended from a task queue, in a git worktree made for this task. \
-Nobody can answer questions, so make reasonable choices and say what you chose. \
-Stay on the current branch. Do not commit, merge, push, or delete branches: the queue commits your work when you finish.`;
 
 // A second guard behind the instructions and auto mode's own checks.
 const DENIED_TOOLS = [
@@ -19,7 +15,6 @@ const DENIED_TOOLS = [
 const ACCOUNT_ERRORS = new Set(['authentication_failed', 'oauth_org_not_allowed', 'account_on_hold', 'billing_error']);
 const LIMIT_TEXT = /\byou['’]ve (hit|reached) your\b.*\blimit\b/i;
 const MISSING_SESSION = /No conversation found with session ID/i;
-const MAX_OUTPUT = 1500;
 
 /** Runs Claude Code with whatever login the `claude` command already has. */
 export class ClaudeProvider implements Provider {
@@ -28,28 +23,10 @@ export class ClaudeProvider implements Provider {
   constructor(private file = 'claude') {}
 
   start(options: StartOptions): ProviderRun {
-    let run = this.run(options);
-    let cancelled = false;
-    const startOver = () => {
-      run = this.run({ ...options, sessionId: null });
-      if (cancelled) run.cancel();
-      return run.events;
-    };
-    async function* events(): AsyncGenerator<ProviderEvent> {
-      for await (const event of run.events) {
-        // Claude Code clears out old sessions. The prompt still has the whole task.
-        if (event.type === 'result' && !event.ok && options.sessionId && MISSING_SESSION.test(event.message)) {
-          yield { type: 'log', kind: 'system', text: 'The earlier session is gone. Starting a new one.' };
-          yield* startOver();
-          return;
-        }
-        yield event;
-      }
-    }
-    return { events: events(), cancel: () => { cancelled = true; run.cancel(); } };
+    return withSessionFallback(options, MISSING_SESSION, (o) => this.run(o));
   }
 
-  private run({ prompt, cwd, sessionId, sessionCostUsd }: StartOptions): ProviderRun {
+  private run({ prompt, cwd, sessionId, sessionUsage }: StartOptions): ProviderRun {
     const args = [
       '-p', '--output-format', 'stream-json', '--verbose',
       '--permission-mode', MODE, '--permission-prompts', 'none',
@@ -57,7 +34,7 @@ export class ClaudeProvider implements Provider {
       '--disallowedTools', ...DENIED_TOOLS,
     ];
     if (sessionId) args.push('--resume', sessionId);
-    return runCli({ file: this.file, args, cwd, input: prompt }, new ClaudeParser(sessionId ? sessionCostUsd : 0));
+    return runCli({ file: this.file, args, cwd, input: prompt }, new ClaudeParser(sessionId ? sessionUsage.costUsd : 0));
   }
 }
 
@@ -174,8 +151,6 @@ function resultText(content: unknown): string {
   if (!Array.isArray(content)) return '';
   return content.map((part) => part?.text ?? '').join('\n');
 }
-
-const shorten = (text: string) => (text.length > MAX_OUTPUT ? `${text.slice(0, MAX_OUTPUT)}\n…` : text);
 
 function describeTool(name: string, input: Record<string, unknown>): string {
   const detail = input.command ?? input.file_path ?? input.pattern ?? input.url ?? input.query ?? input.description;
