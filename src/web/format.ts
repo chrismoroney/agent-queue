@@ -17,6 +17,8 @@ export const RUN_LABELS: Record<RunStatus, string> = {
   cancelled: 'Cancelled', timed_out: 'Timed out', interrupted: 'Interrupted', limited: 'Provider unavailable',
 };
 
+export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 export const time = (ms: number) =>
   new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 

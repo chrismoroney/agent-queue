@@ -125,7 +125,21 @@ export function buildApp({ store, scheduler, providers, port, webRoot }: AppOpti
       })),
       providers: listProviders(),
       settings: store.getSettings(),
+      summarySince: store.getSummarySince(),
     };
+  });
+
+  app.put<{ Body: { since: number } }>('/api/summary', {
+    schema: {
+      body: {
+        type: 'object', additionalProperties: false, required: ['since'],
+        properties: { since: { type: 'integer', minimum: 0 } },
+      },
+    },
+  }, async (request) => {
+    // Never move into the future, which would hide tasks that have not finished yet.
+    store.setSummarySince(Math.min(request.body.since, Date.now()));
+    return { summarySince: store.getSummarySince() };
   });
 
   app.put<{ Body: Settings }>('/api/settings', {

@@ -40,6 +40,11 @@ so keep things like `node_modules` in `.gitignore`.
 
 Worktrees stay until you remove them with `git worktree remove <path>`. The branch is kept.
 
+## Summary
+
+The Summary page lists what finished or failed since you last cleared it, and every task that needs you.
+The number in the menu counts what is new.
+
 ## Claude Code
 
 Agent Queue runs your own `claude` command with its existing login. Run `claude` once by itself

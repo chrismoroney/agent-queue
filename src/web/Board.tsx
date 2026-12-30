@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import type { BoardState, BoardTask, ProviderId } from '../shared/types.ts';
+import type { BoardState, BoardTask, DiffSummary, ProviderId } from '../shared/types.ts';
 import { call, useAction } from './api.ts';
-import { PROVIDER_LABELS, STATUSES } from './format.ts';
+import { count, PROVIDER_LABELS, STATUSES } from './format.ts';
 
 export function Board({ board }: { board: BoardState }) {
   const [project, setProject] = useState(0);
@@ -57,13 +57,13 @@ function Card({ task, project }: { task: BoardTask; project: string }) {
         </span>
       )}
       {note && <span className="note">{note}</span>}
-      {diff && diff.files > 0 && (
-        <span className="muted">
-          {diff.files} {diff.files === 1 ? 'file' : 'files'} <b className="add">+{diff.insertions}</b> <b className="del">−{diff.deletions}</b>
-        </span>
-      )}
+      {diff && diff.files > 0 && <span className="muted"><DiffCount diff={diff} /></span>}
     </a>
   );
+}
+
+export function DiffCount({ diff }: { diff: DiffSummary }) {
+  return <>{count(diff.files, 'file')} <b className="add">+{diff.insertions}</b> <b className="del">−{diff.deletions}</b></>;
 }
 
 const EMPTY = { title: '', prompt: '', dependsOn: 0, independent: false, priority: 0, timeLimitMinutes: 60 };

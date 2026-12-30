@@ -234,6 +234,13 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
     const row = this.one<{ value: string }>("SELECT value FROM settings WHERE key='maxConcurrent'");
     return { maxConcurrent: row ? Number(row.value) : 2 };
   }
+  getSummarySince(): number {
+    return Number(this.one<{ value: string }>("SELECT value FROM settings WHERE key='summarySince'")?.value ?? 0);
+  }
+  setSummarySince(since: number) {
+    this.db.prepare("INSERT OR REPLACE INTO settings VALUES ('summarySince',?)").run(String(since));
+    this.emit('change');
+  }
   setSettings(settings: Settings) {
     this.db.prepare("INSERT OR REPLACE INTO settings VALUES ('maxConcurrent',?)")
       .run(String(settings.maxConcurrent));

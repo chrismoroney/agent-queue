@@ -113,6 +113,8 @@ export interface BoardState {
   tasks: BoardTask[];
   providers: ProviderState[];
   settings: Settings;
+  /** When the summary was last cleared, or 0. */
+  summarySince: number;
 }
 
 export interface Settings {

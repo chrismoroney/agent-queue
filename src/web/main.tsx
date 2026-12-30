@@ -4,6 +4,8 @@ import { useAction, useBoard, call } from './api.ts';
 import { Board } from './Board.tsx';
 import { time } from './format.ts';
 import { Projects } from './Projects.tsx';
+import { SummaryPage } from './SummaryPage.tsx';
+import { summarize } from '../shared/summary.ts';
 import './style.css';
 import { TaskPage } from './TaskPage.tsx';
 
@@ -23,13 +25,18 @@ function App() {
   const { error, run } = useAction();
   const taskId = Number(/^#\/task\/(\d+)$/.exec(hash)?.[1]);
   const onProjects = hash === '#/projects';
+  const onSummary = hash === '#/summary';
+  const newCount = board ? summarize(board).newCount : 0;
 
   return (
     <>
       <header className="top">
         <h1><a href="#/">Agent Queue</a></h1>
         <nav>
-          <a href="#/" aria-current={!onProjects && !taskId ? 'page' : undefined}>Board</a>
+          <a href="#/" aria-current={!onProjects && !onSummary && !taskId ? 'page' : undefined}>Board</a>
+          <a href="#/summary" aria-current={onSummary ? 'page' : undefined}>
+            Summary{newCount > 0 && <span className="new" aria-label={`${newCount} new`}>{newCount}</span>}
+          </a>
           <a href="#/projects" aria-current={onProjects ? 'page' : undefined}>Projects</a>
         </nav>
         {board && (
@@ -57,6 +64,7 @@ function App() {
         {!board ? (connected && <p className="muted">Loading…</p>)
           : taskId ? <TaskPage key={taskId} id={taskId} board={board} />
           : onProjects || board.projects.length === 0 ? <Projects board={board} />
+          : onSummary ? <SummaryPage board={board} />
           : <Board board={board} />}
       </main>
     </>
