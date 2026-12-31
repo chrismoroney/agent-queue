@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import type { BoardState, BoardTask, DiffSummary, ProviderId } from '../shared/types.ts';
+import type { BoardState, BoardTask, DiffSummary, ProviderId, Repeat } from '../shared/types.ts';
+import { RepeatField } from './RepeatField.tsx';
 import { call, useAction } from './api.ts';
-import { count, fromField, PROVIDER_LABELS, startsLater, startText, STATUSES } from './format.ts';
+import { count, fromField, PROVIDER_LABELS, REPEAT_LABELS, startsLater, startText, STATUSES } from './format.ts';
 
 export function Board({ board }: { board: BoardState }) {
   const [project, setProject] = useState(0);
@@ -80,8 +81,9 @@ function Card({ task, project }: { task: BoardTask; project: string }) {
   return (
     <a className="card" href={`#/task/${task.id}`}>
       <span className="title">{task.title}</span>
-      {(task.mergedAt || task.archivedAt) && (
+      {(task.mergedAt || task.archivedAt || task.repeat) && (
         <span className="tags">
+          {task.repeat && <span className="tag">{REPEAT_LABELS[task.repeat]}</span>}
           {task.mergedAt && <span className="tag merged">Merged</span>}
           {task.archivedAt && <span className="tag">Archived</span>}
         </span>
@@ -102,7 +104,7 @@ export function DiffCount({ diff }: { diff: DiffSummary }) {
   return <>{count(diff.files, 'file')} <b className="add">+{diff.insertions}</b> <b className="del">−{diff.deletions}</b></>;
 }
 
-const EMPTY = { title: '', prompt: '', dependsOn: 0, independent: false, priority: 0, timeLimitMinutes: 60, startAt: '' };
+const EMPTY = { title: '', prompt: '', dependsOn: 0, independent: false, priority: 0, timeLimitMinutes: 60, startAt: '', repeat: '' as Repeat | '' };
 
 function QuickAdd({ board }: { board: BoardState }) {
   const [form, setForm] = useState(EMPTY);
@@ -118,6 +120,7 @@ function QuickAdd({ board }: { board: BoardState }) {
     event.preventDefault();
     const added = await run(() => call('POST', '/api/tasks', {
       ...form, project: project.id, provider, dependsOn: form.dependsOn || null, startAt: fromField(form.startAt),
+      repeat: (form.startAt && form.repeat) || null,
     }));
     if (added) setForm((f) => ({ ...EMPTY, timeLimitMinutes: f.timeLimitMinutes }));
   };
@@ -149,6 +152,7 @@ function QuickAdd({ board }: { board: BoardState }) {
         <label>Start at (optional)
           <input type="datetime-local" value={form.startAt} onChange={(e) => set({ startAt: e.target.value })} />
         </label>
+        {form.startAt && <label>Repeat<RepeatField value={form.repeat} onChange={(repeat) => set({ repeat })} /></label>}
       </div>
       <details>
         <summary>Order and limits</summary>

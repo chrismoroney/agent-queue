@@ -1,6 +1,9 @@
 export const PROVIDER_IDS = ['claude', 'codex', 'fake'] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
+export const REPEATS = ['daily', 'weekdays', 'weekly'] as const;
+export type Repeat = (typeof REPEATS)[number];
+
 export type TaskStatus = 'queued' | 'running' | 'checking' | 'done' | 'failed' | 'needs_me';
 
 export type RunStatus =
@@ -43,6 +46,10 @@ export interface Task {
   timeLimitMinutes: number;
   /** It must not start before this time. */
   startAt: number | null;
+  /** How often it repeats. Only the next task in a series has this: it moves on when that task starts. */
+  repeat: Repeat | null;
+  /** The time the series counts from. */
+  repeatFrom: number | null;
   status: TaskStatus;
   /** Why the task is in its current status, in words for the user. */
   statusReason: string;

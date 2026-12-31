@@ -6,7 +6,8 @@ import type { TaskStatus } from '../src/shared/types.ts';
 import { Harness, tempDir } from './helpers.ts';
 
 const HOUR = 60 * 60_000;
-const task = (id: number, status: TaskStatus, dependsOn: number | null = null) => ({ id, status, dependsOn });
+const task = (id: number, status: TaskStatus, dependsOn: number | null = null, startAt: number | null = null) =>
+  ({ id, status, dependsOn, startAt });
 const isRunning = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 /** Stands in for caffeinate: records its process and arguments, then waits. */
@@ -31,6 +32,9 @@ it('knows when there is work', () => {
   expect(hasWork([task(1, 'running')])).toBe(true);
   expect(hasWork([task(1, 'checking')])).toBe(true);
   expect(hasWork([task(1, 'done'), task(2, 'queued', 1)])).toBe(true);
+  // A series always has a next task, which must not keep the computer awake for good.
+  expect(hasWork([task(1, 'queued', null, Date.now() + 11 * HOUR)])).toBe(true);
+  expect(hasWork([task(1, 'queued', null, Date.now() + 13 * HOUR)])).toBe(false);
   // These wait for the user, perhaps for days.
   expect(hasWork([task(1, 'failed'), task(2, 'queued', 1), task(3, 'queued', 2)])).toBe(false);
 });

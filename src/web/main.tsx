@@ -46,7 +46,7 @@ function App() {
         {board && (
           <div className="end controls">
             {board.keepingAwake && (
-              <span className="muted" title="Until no tasks are running or waiting to start. Closing the lid still puts it to sleep.">Keeping this Mac awake</span>
+              <span className="muted" title="Until no tasks are running or due to start within 12 hours. Closing the lid still puts it to sleep.">Keeping this Mac awake</span>
             )}
             <label className="inline">
               Run at once

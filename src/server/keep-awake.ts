@@ -2,10 +2,13 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import type { Task } from '../shared/types.ts';
 import type { Store } from './store.ts';
 
-/** Keeps a Mac from going to sleep when idle, for as long as there are tasks to run. */
+const SOON_MS = 12 * 60 * 60_000;
+
+/** Keeps a Mac from going to sleep when idle, for as long as there are tasks to run soon. */
 export class KeepAwake {
   private child: ChildProcess | undefined;
   private pending: NodeJS.Timeout | undefined;
+  private timer: NodeJS.Timeout | undefined;
   private stopped = false;
   private readonly onChange = () => {
     // Many changes can come at once.
@@ -18,6 +21,7 @@ export class KeepAwake {
 
   start() {
     this.store.on('change', this.onChange);
+    this.timer = setInterval(() => this.update(), 60_000); // start times come closer without any change
     this.update();
   }
 
@@ -25,6 +29,7 @@ export class KeepAwake {
     this.stopped = true;
     this.store.off('change', this.onChange);
     clearTimeout(this.pending);
+    clearInterval(this.timer);
     this.child?.kill();
   }
 
@@ -55,12 +60,15 @@ export class KeepAwake {
   }
 }
 
-/** Whether any task is running, or will start without the user doing something first. */
-export function hasWork(tasks: Pick<Task, 'id' | 'status' | 'dependsOn'>[]): boolean {
+/**
+ * Whether any task is running, or will start soon without the user doing something first. Tasks
+ * further ahead do not count, because a repeating task would keep the computer awake for good.
+ */
+export function hasWork(tasks: Pick<Task, 'id' | 'status' | 'dependsOn' | 'startAt'>[], now = Date.now()): boolean {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   return tasks.some((task) => {
     if (task.status === 'running' || task.status === 'checking') return true;
-    if (task.status !== 'queued') return false;
+    if (task.status !== 'queued' || (task.startAt ?? 0) > now + SOON_MS) return false;
     // If the task it waits for is itself queued, that one is counted on its own.
     return task.dependsOn === null || byId.get(task.dependsOn)?.status === 'done';
   });
