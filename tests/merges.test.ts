@@ -134,7 +134,7 @@ it('upgrades a database from before these columns', () => {
   const file = join(tempDir(), 'queue.db');
   new Store(file).close();
   const old = new DatabaseSync(file);
-  old.exec('ALTER TABLE tasks DROP COLUMN mergedAt; ALTER TABLE tasks DROP COLUMN archivedAt');
+  old.exec('ALTER TABLE tasks DROP COLUMN mergedAt; ALTER TABLE tasks DROP COLUMN archivedAt; ALTER TABLE tasks DROP COLUMN startAt');
   old.close();
   const store = new Store(file);
   const p = store.createProject({
@@ -144,6 +144,6 @@ it('upgrades a database from before these columns', () => {
     projectId: p.id, title: 't', prompt: 'p', provider: 'fake', dependsOn: null, independent: false, priority: 0, timeLimitMinutes: 1,
   });
   store.markTask(t.id, { archivedAt: 5 });
-  expect(store.getTask(t.id)).toMatchObject({ mergedAt: null, archivedAt: 5 });
+  expect(store.getTask(t.id)).toMatchObject({ mergedAt: null, archivedAt: 5, startAt: null });
   store.close();
 });

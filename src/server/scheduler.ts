@@ -26,6 +26,7 @@ export class Scheduler {
   private repoLocks = new Map<string, Promise<unknown>>();
   private timer: NodeJS.Timeout | undefined;
   private accepting = false;
+  private lastTick = Date.now();
 
   constructor(
     private store: Store,
@@ -36,7 +37,7 @@ export class Scheduler {
   async start() {
     await this.recover();
     this.accepting = true;
-    // Most starts happen right after an event. The timer catches provider pauses that run out.
+    // Most starts happen right after an event. The timer catches start times and the end of provider pauses.
     this.timer = setInterval(() => this.tick(), 5000);
     this.tick();
   }
@@ -77,6 +78,7 @@ export class Scheduler {
 
   /** What a queued task is waiting for, or '' if it could start now. */
   waitingFor(task: Task): string {
+    if (task.startAt !== null && task.startAt > Date.now()) return 'Waiting for its start time';
     if (task.dependsOn !== null && this.store.getTask(task.dependsOn)?.status !== 'done') {
       return `Waiting for task ${task.dependsOn} to be done`;
     }
@@ -94,8 +96,15 @@ export class Scheduler {
 
   tick() {
     if (!this.accepting) return;
+    const since = this.lastTick;
+    const now = this.lastTick = Date.now();
     // listTasks is in priority order, then oldest first.
-    for (const task of this.store.listTasks()) {
+    const tasks = this.store.listTasks();
+    // A task whose time has come may still have to wait for something else, which the board should show.
+    if (tasks.some((t) => t.status === 'queued' && t.startAt !== null && t.startAt > since && t.startAt <= now)) {
+      this.store.emit('change');
+    }
+    for (const task of tasks) {
       if (task.status !== 'queued' || this.active.has(task.id) || this.waitingFor(task)) continue;
       this.launch(task);
     }
@@ -107,10 +116,17 @@ export class Scheduler {
     this.store.updateTask(id, { status: 'failed', statusReason: 'Cancelled before it ran.' });
   }
 
+  /** Changes when a queued task may start. Null means as soon as possible. */
+  setStart(id: number, startAt: number | null) {
+    this.store.updateTask(id, { startAt });
+    this.tick();
+  }
+
   /** Queues a finished task again, on its existing branch, or on a new one if `fresh`. */
   retry(id: number, fresh: boolean) {
     this.store.updateTask(id, {
       status: 'queued', statusReason: '', autoRetried: false, resumeAtCheck: false, mergedAt: null, archivedAt: null,
+      startAt: null,
       ...(fresh && { branch: null, worktree: null, baseCommit: null, sessionId: null, setupDone: false }),
     });
     this.tick();

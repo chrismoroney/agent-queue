@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardState, LogLine, Run, Task } from '../shared/types.ts';
 import { call, useAction } from './api.ts';
-import { duration, PROVIDER_LABELS, RUN_LABELS, statusLabel, time, usageText } from './format.ts';
+import { duration, fromField, PROVIDER_LABELS, RUN_LABELS, startsLater, startText, statusLabel, time, toField, usageText } from './format.ts';
 
 interface Details { task: Task & { waitingFor: string }; runs: Run[] }
 
@@ -38,6 +38,7 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
   if (!details) return <p className="muted">Loading…</p>;
   const { task, runs } = details;
   const project = board.projects.find((p) => p.id === task.projectId);
+  const later = startsLater(task);
   const active = task.status === 'running' || task.status === 'checking';
   const retryable = task.status === 'failed' || task.status === 'needs_me';
   const lastCheck = runs.findLast((r) => r.checkResult !== null);
@@ -85,8 +86,9 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
       </div>
       <p>
         <span className={`badge ${task.status}`}><span className="dot" />{statusLabel(task.status)}</span>
-        {' '}{task.waitingFor || task.statusReason}
+        {' '}{later ? startText(later) : task.waitingFor || task.statusReason}
       </p>
+      {task.status === 'queued' && <StartTime key={task.startAt} task={task} />}
       {(task.mergedAt || task.archivedAt) && (
         <p className="tags">
           {task.mergedAt && <span className="tag merged">Merged into {project?.baseBranch}</span>}
@@ -146,6 +148,26 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
         </>
       )}
     </article>
+  );
+}
+
+function StartTime({ task }: { task: Task }) {
+  const [value, setValue] = useState(toField(startsLater(task)));
+  const { busy, error, run } = useAction();
+  const save = (startAt: string | null) => run(() => call('PUT', `/api/tasks/${task.id}/start`, { startAt }));
+  return (
+    <>
+      <form className="filters" onSubmit={(e) => { e.preventDefault(); void save(fromField(value)); }}>
+        <label className="inline">Start at
+          <input type="datetime-local" required value={value} onChange={(e) => setValue(e.target.value)} />
+        </label>
+        <button disabled={busy || !value || value === toField(task.startAt)}>Set time</button>
+        {startsLater(task) && (
+          <button type="button" disabled={busy} onClick={() => save(null)} title="Starts as soon as nothing else is in the way">Start now</button>
+        )}
+      </form>
+      {error && <p className="notice bad" role="alert">{error}</p>}
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { BoardState, BoardTask, DiffSummary, ProviderId } from '../shared/types.ts';
 import { call, useAction } from './api.ts';
-import { count, PROVIDER_LABELS, STATUSES } from './format.ts';
+import { count, fromField, PROVIDER_LABELS, startsLater, startText, STATUSES } from './format.ts';
 
 export function Board({ board }: { board: BoardState }) {
   const [project, setProject] = useState(0);
@@ -58,8 +58,9 @@ export function Board({ board }: { board: BoardState }) {
       <div className="board">
         {STATUSES.map(({ id, label }) => {
           let column = tasks.filter((t) => t.status === id);
-          // Queued tasks stay in the order they will run. The rest show the latest first.
-          if (id !== 'queued') column = column.sort((a, b) => b.updatedAt - a.updatedAt);
+          // Queued tasks stay in the order they will run, with scheduled ones after them. The rest show the latest first.
+          if (id === 'queued') column = column.sort((a, b) => (startsLater(a) ?? 0) - (startsLater(b) ?? 0));
+          else column = column.sort((a, b) => b.updatedAt - a.updatedAt);
           return (
             <section key={id} className={`column ${id}`} aria-label={label}>
               <h2><span className="dot" />{label}<span className="count">{column.length}</span></h2>
@@ -73,7 +74,8 @@ export function Board({ board }: { board: BoardState }) {
 }
 
 function Card({ task, project }: { task: BoardTask; project: string }) {
-  const note = task.waitingFor || task.statusReason;
+  const later = startsLater(task);
+  const note = later ? startText(later) : task.waitingFor || task.statusReason;
   const diff = task.status !== 'queued' && task.lastRun?.diffSummary;
   return (
     <a className="card" href={`#/task/${task.id}`}>
@@ -100,7 +102,7 @@ export function DiffCount({ diff }: { diff: DiffSummary }) {
   return <>{count(diff.files, 'file')} <b className="add">+{diff.insertions}</b> <b className="del">−{diff.deletions}</b></>;
 }
 
-const EMPTY = { title: '', prompt: '', dependsOn: 0, independent: false, priority: 0, timeLimitMinutes: 60 };
+const EMPTY = { title: '', prompt: '', dependsOn: 0, independent: false, priority: 0, timeLimitMinutes: 60, startAt: '' };
 
 function QuickAdd({ board }: { board: BoardState }) {
   const [form, setForm] = useState(EMPTY);
@@ -115,7 +117,7 @@ function QuickAdd({ board }: { board: BoardState }) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const added = await run(() => call('POST', '/api/tasks', {
-      ...form, project: project.id, provider, dependsOn: form.dependsOn || null,
+      ...form, project: project.id, provider, dependsOn: form.dependsOn || null, startAt: fromField(form.startAt),
     }));
     if (added) setForm((f) => ({ ...EMPTY, timeLimitMinutes: f.timeLimitMinutes }));
   };
@@ -143,6 +145,11 @@ function QuickAdd({ board }: { board: BoardState }) {
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form!.requestSubmit(); }}
         />
       </label>
+      <div className="row">
+        <label>Start at (optional)
+          <input type="datetime-local" value={form.startAt} onChange={(e) => set({ startAt: e.target.value })} />
+        </label>
+      </div>
       <details>
         <summary>Order and limits</summary>
         <div className="row">
@@ -168,7 +175,7 @@ function QuickAdd({ board }: { board: BoardState }) {
         </label>
       </details>
       {error && <p className="notice bad" role="alert">{error}</p>}
-      <button className="primary" disabled={busy}>Add task</button>
+      <button className="primary" disabled={busy}>{form.startAt ? 'Schedule task' : 'Add task'}</button>
     </form>
   );
 }

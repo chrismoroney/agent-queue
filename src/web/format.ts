@@ -1,4 +1,4 @@
-import type { ProviderId, Run, RunStatus, TaskStatus, Usage } from '../shared/types.ts';
+import type { ProviderId, Run, RunStatus, TaskStatus, Usage, Task } from '../shared/types.ts';
 
 export const STATUSES: { id: TaskStatus; label: string }[] = [
   { id: 'queued', label: 'Queued' },
@@ -21,6 +21,22 @@ export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 
 
 export const time = (ms: number) =>
   new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** The start time of a queued task that is still to come, or null. */
+export const startsLater = (task: Pick<Task, 'status' | 'startAt'>) =>
+  task.status === 'queued' && task.startAt !== null && task.startAt > Date.now() ? task.startAt : null;
+
+export const startText = (ms: number) => `Starts ${new Date(ms).toLocaleString(undefined, {
+  weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+
+/** The value for a date and time field, which is in local time. */
+export function toField(ms: number | null) {
+  if (ms === null) return '';
+  const local = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+/** The reverse of toField, as the API wants it. */
+export const fromField = (value: string) => (value ? new Date(value).toISOString() : null);
 
 export function duration(run: Run, now: number) {
   const seconds = Math.max(0, Math.round(((run.endedAt ?? now) - run.startedAt) / 1000));

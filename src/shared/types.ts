@@ -41,6 +41,8 @@ export interface Task {
   /** Higher runs first. */
   priority: number;
   timeLimitMinutes: number;
+  /** It must not start before this time. */
+  startAt: number | null;
   status: TaskStatus;
   /** Why the task is in its current status, in words for the user. */
   statusReason: string;

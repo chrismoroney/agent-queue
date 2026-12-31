@@ -51,6 +51,23 @@ const projectBody = {
   },
 } as const;
 
+// A date alone is refused, because JavaScript would read it as midnight in UTC.
+const startAt = {
+  anyOf: [{ type: 'string', maxLength: 40, pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}' }, { type: 'null' }],
+  description: 'Like 2027-01-31T02:00, in local time unless it ends with Z or an offset',
+} as const;
+const YEAR_MS = 366 * 24 * 60 * 60_000;
+
+function parseStart(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const at = Date.parse(value);
+  if (Number.isNaN(at)) throw new HttpError(400, 'That start time is not a valid date and time.');
+  // The form has no seconds, so the current minute must count.
+  if (at < Date.now() - 60_000) throw new HttpError(400, 'That start time has already passed.');
+  if (at > Date.now() + YEAR_MS) throw new HttpError(400, 'Choose a start time within the next year.');
+  return at;
+}
+
 const taskBody = {
   type: 'object',
   additionalProperties: false,
@@ -64,6 +81,7 @@ const taskBody = {
     independent: { type: 'boolean', default: false },
     priority: { type: 'integer', minimum: -1000, maximum: 1000, default: 0 },
     timeLimitMinutes: { type: 'number', minimum: 1, maximum: 1440, default: 60 },
+    startAt,
   },
 } as const;
 
@@ -76,6 +94,7 @@ interface TaskBody {
   independent: boolean;
   priority: number;
   timeLimitMinutes: number;
+  startAt?: string | null;
 }
 
 export function buildApp({ store, scheduler, merges, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
@@ -234,6 +253,7 @@ export function buildApp({ store, scheduler, merges, providers, port, dataDir, w
       independent: body.independent,
       priority: body.priority,
       timeLimitMinutes: body.timeLimitMinutes,
+      startAt: parseStart(body.startAt),
     });
     scheduler.tick();
     reply.code(201);
@@ -251,6 +271,17 @@ export function buildApp({ store, scheduler, merges, providers, port, dataDir, w
     if (!task.branch || !task.baseCommit || !(await branchExists(project.repoPath, task.branch))) return { diff: '' };
     const diff = await diffText(project.repoPath, task.baseCommit, task.branch);
     return { diff: diff.length > MAX_DIFF ? `${diff.slice(0, MAX_DIFF)}\n… (truncated)` : diff };
+  });
+
+  app.put<{ Body: { startAt: string | null } }>('/api/tasks/:id/start', {
+    schema: { params, body: { type: 'object', additionalProperties: false, required: ['startAt'], properties: { startAt } } },
+  }, async (request) => {
+    const task = findTask(request);
+    if (task.status !== 'queued' || scheduler.isActive(task.id)) {
+      throw new HttpError(409, 'Only a queued task can have its start time changed.');
+    }
+    scheduler.setStart(task.id, parseStart(request.body.startAt));
+    return { ok: true };
   });
 
   app.post('/api/tasks/:id/cancel', { schema: { params } }, async (request) => {
