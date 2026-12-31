@@ -26,7 +26,11 @@ function App() {
   const taskId = Number(/^#\/task\/(\d+)$/.exec(hash)?.[1]);
   const onProjects = hash === '#/projects';
   const onSummary = hash === '#/summary';
-  const newCount = board ? summarize(board).newCount : 0;
+  const { newCount, running } = board ? summarize(board) : { newCount: 0, running: 0 };
+
+  useEffect(() => {
+    document.title = running > 0 ? `(${running}) Agent Queue` : 'Agent Queue';
+  }, [running]);
 
   return (
     <>
