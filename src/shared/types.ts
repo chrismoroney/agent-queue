@@ -136,6 +136,8 @@ export interface BoardState {
   keepingAwake: boolean;
   /** What went wrong the last time the app looked for merges, for each project. */
   mergeProblems: string[];
+  /** Whether this computer is limited to the listed providers. */
+  limited: boolean;
 }
 
 export interface Settings {

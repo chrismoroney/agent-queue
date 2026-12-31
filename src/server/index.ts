@@ -2,6 +2,7 @@ import { mkdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildApp } from './app.ts';
+import { readProviderLimit } from './config.ts';
 import { ClaudeProvider } from './providers/claude.ts';
 import { CodexProvider } from './providers/codex.ts';
 import { FakeProvider } from './providers/fake.ts';
@@ -22,14 +23,15 @@ mkdirSync(home, { recursive: true, mode: 0o700 });
 const dataDir = realpathSync(home);
 
 async function main() {
+  const limit = readProviderLimit(dataDir);
   const store = new Store(join(dataDir, 'queue.db'));
   const all: Provider[] = [new ClaudeProvider(), new CodexProvider(), new FakeProvider()];
-  const providers: ProviderMap = new Map(all.map((p) => [p.id, p]));
+  const providers: ProviderMap = new Map(all.filter((p) => !limit || limit.includes(p.id)).map((p) => [p.id, p]));
   const scheduler = new Scheduler(store, providers, join(dataDir, 'worktrees'));
   const merges = new MergeWatcher(store);
   const keepAwake = process.platform === 'darwin' && process.env.AGENT_QUEUE_KEEP_AWAKE !== '0'
     ? new KeepAwake(store) : undefined;
-  const app = buildApp({ store, scheduler, merges, keepAwake, providers, port, dataDir, webRoot: dev ? undefined : join(root, 'dist') });
+  const app = buildApp({ store, scheduler, merges, keepAwake, limited: limit !== null, providers, port, dataDir, webRoot: dev ? undefined : join(root, 'dist') });
 
   if (dev) {
     const { createServer } = await import('vite');
@@ -48,6 +50,7 @@ async function main() {
   await scheduler.start();
   merges.start();
   keepAwake?.start();
+  if (limit) console.log(`Limited to ${[...providers.values()].map((p) => p.label).join(' and ')} by ${join(dataDir, 'config.json')}`);
   console.log(`Agent Queue is running at http://${HOST}:${port}`);
 
   let stopping = false;

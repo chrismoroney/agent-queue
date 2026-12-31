@@ -33,6 +33,23 @@ Tasks run in new worktrees, which have only the files that git tracks. If a proj
 such as `.env`, copy it in the setup command: `cp ~/code/my-project/.env . && npm ci`. Make sure git ignores it,
 or it will be committed with the task.
 
+## Limit a computer to one provider
+
+Each project lists the providers it allows, and the server checks that when a task is added and again before it runs.
+To turn a provider off for every project on a computer, for example where work rules allow only Codex, make this file
+and restart Agent Queue:
+
+```bash
+mkdir -p ~/.agent-queue && echo '{"providers": ["codex"]}' > ~/.agent-queue/config.json
+```
+
+Then nothing else can be chosen, imported or run, and the top of the page says "Codex only". Tasks already queued for
+another provider become "Needs me". If the file has a mistake in it, Agent Queue does not start. The file belongs to the
+data folder, so with another `AGENT_QUEUE_HOME` it needs its own. The names are `claude`, `codex` and `fake`.
+
+This limits which agent Agent Queue starts. It does not control what that agent, a setup or check command, or a pull
+request sends elsewhere.
+
 ## How tasks run
 
 1. A branch `agent-queue/<id>-<title>` and its worktree are made from the project's base branch,

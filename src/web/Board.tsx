@@ -118,7 +118,8 @@ function QuickAdd({ board }: { board: BoardState }) {
   const set = (values: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...values }));
 
   const project = board.projects.find((p) => p.id === projectId) ?? board.projects[0]!;
-  const provider = chosen && project.allowedProviders.includes(chosen) ? chosen : project.defaultProvider;
+  const usable = project.allowedProviders.filter((id) => board.providers.some((p) => p.id === id));
+  const provider = [chosen, project.defaultProvider].find((id) => id && usable.includes(id)) || usable[0];
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -139,7 +140,7 @@ function QuickAdd({ board }: { board: BoardState }) {
         </label>
         <label>Provider
           <select value={provider} onChange={(e) => setChosen(e.target.value as ProviderId)}>
-            {project.allowedProviders.map((p) => <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>)}
+            {usable.map((p) => <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>)}
           </select>
         </label>
         <label className="grow">Title (optional)
@@ -182,8 +183,9 @@ function QuickAdd({ board }: { board: BoardState }) {
           Independent: may run alongside other tasks in this project
         </label>
       </details>
+      {!provider && <p className="notice warn"><span>{project.name} allows no provider that this computer may use. Edit it on the Projects page.</span></p>}
       {error && <p className="notice bad" role="alert">{error}</p>}
-      <button className="primary" disabled={busy}>{form.startAt ? 'Schedule task' : 'Add task'}</button>
+      <button className="primary" disabled={busy || !provider}>{form.startAt ? 'Schedule task' : 'Add task'}</button>
     </form>
   );
 }

@@ -193,6 +193,9 @@ export class Scheduler {
       if (!project.allowedProviders.includes(task.provider)) {
         throw new Stop('failed', 'needs_me', `${project.name} no longer allows this provider.`);
       }
+      if (!this.providers.has(task.provider)) {
+        throw new Stop('failed', 'needs_me', `The ${task.provider} provider is turned off on this computer.`);
+      }
       task = await this.prepareBranch(task, project, run);
       this.checkSignal(signal);
       if (!task.setupDone) {
