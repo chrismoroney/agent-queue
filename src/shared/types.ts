@@ -27,6 +27,8 @@ export interface Project {
   defaultProvider: ProviderId;
 }
 export type ProjectInput = Omit<Project, 'id'>;
+/** A repository that could be added as a project. */
+export type FoundProject = Omit<ProjectInput, 'allowedProviders' | 'defaultProvider'>;
 
 export interface Task {
   id: number;

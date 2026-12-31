@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { PROVIDER_IDS } from '../shared/types.ts';
 import type { BoardState, LogLine, ProjectInput, ProviderId, ProviderState, Settings, Task } from '../shared/types.ts';
+import { findClaudeProjects, samePath } from './discover.ts';
 import { branchExists, diffText, validateRepo } from './git.ts';
 import type { ProviderMap } from './providers/types.ts';
 import type { Scheduler } from './scheduler.ts';
@@ -21,6 +22,8 @@ export interface AppOptions {
   scheduler: Scheduler;
   providers: ProviderMap;
   port: number;
+  /** Where task worktrees and other data live. */
+  dataDir: string;
   /** The built UI, if there is one to serve. */
   webRoot?: string;
 }
@@ -72,7 +75,7 @@ interface TaskBody {
   timeLimitMinutes: number;
 }
 
-export function buildApp({ store, scheduler, providers, port, webRoot }: AppOptions): FastifyInstance {
+export function buildApp({ store, scheduler, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
   const app = Fastify({
     forceCloseConnections: true,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allowUnionTypes: true } },
@@ -181,6 +184,11 @@ export function buildApp({ store, scheduler, providers, port, webRoot }: AppOpti
     }
     return clean;
   };
+
+  app.get('/api/projects/found', async () => {
+    const added = store.listProjects();
+    return (await findClaudeProjects(dataDir)).filter((f) => !added.some((p) => samePath(p.repoPath, f.repoPath)));
+  });
 
   app.post<{ Body: ProjectInput }>('/api/projects', { schema: { body: projectBody } }, async (request, reply) => {
     reply.code(201);
