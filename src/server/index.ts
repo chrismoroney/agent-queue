@@ -5,6 +5,7 @@ import { buildApp } from './app.ts';
 import { ClaudeProvider } from './providers/claude.ts';
 import { CodexProvider } from './providers/codex.ts';
 import { FakeProvider } from './providers/fake.ts';
+import { KeepAwake } from './keep-awake.ts';
 import { MergeWatcher } from './merges.ts';
 import type { Provider, ProviderMap } from './providers/types.ts';
 import { Scheduler } from './scheduler.ts';
@@ -26,7 +27,9 @@ async function main() {
   const providers: ProviderMap = new Map(all.map((p) => [p.id, p]));
   const scheduler = new Scheduler(store, providers, join(dataDir, 'worktrees'));
   const merges = new MergeWatcher(store);
-  const app = buildApp({ store, scheduler, merges, providers, port, dataDir, webRoot: dev ? undefined : join(root, 'dist') });
+  const keepAwake = process.platform === 'darwin' && process.env.AGENT_QUEUE_KEEP_AWAKE !== '0'
+    ? new KeepAwake(store) : undefined;
+  const app = buildApp({ store, scheduler, merges, keepAwake, providers, port, dataDir, webRoot: dev ? undefined : join(root, 'dist') });
 
   if (dev) {
     const { createServer } = await import('vite');
@@ -44,6 +47,7 @@ async function main() {
   await app.listen({ host: HOST, port });
   await scheduler.start();
   merges.start();
+  keepAwake?.start();
   console.log(`Agent Queue is running at http://${HOST}:${port}`);
 
   let stopping = false;
@@ -51,6 +55,7 @@ async function main() {
     if (stopping) return;
     stopping = true;
     console.log('Stopping agents. Their tasks go back in the queue.');
+    keepAwake?.stop();
     await scheduler.shutdown();
     await merges.stop();
     await app.close();

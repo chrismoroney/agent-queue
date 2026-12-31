@@ -7,6 +7,7 @@ import { PROVIDER_IDS } from '../shared/types.ts';
 import type { BoardState, LogLine, ProjectInput, ProviderId, ProviderState, Settings, Task } from '../shared/types.ts';
 import { findClaudeProjects, samePath } from './discover.ts';
 import { branchExists, diffText, validateRepo } from './git.ts';
+import type { KeepAwake } from './keep-awake.ts';
 import type { MergeWatcher } from './merges.ts';
 import { preparePullRequest } from './pull-request.ts';
 import type { ProviderMap } from './providers/types.ts';
@@ -23,6 +24,8 @@ export interface AppOptions {
   store: Store;
   scheduler: Scheduler;
   merges: MergeWatcher;
+  /** Only on a Mac. */
+  keepAwake?: KeepAwake;
   providers: ProviderMap;
   port: number;
   /** Where task worktrees and other data live. */
@@ -97,7 +100,7 @@ interface TaskBody {
   startAt?: string | null;
 }
 
-export function buildApp({ store, scheduler, merges, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
+export function buildApp({ store, scheduler, merges, keepAwake, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
   const app = Fastify({
     forceCloseConnections: true,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allowUnionTypes: true } },
@@ -151,6 +154,7 @@ export function buildApp({ store, scheduler, merges, providers, port, dataDir, w
       providers: listProviders(),
       settings: store.getSettings(),
       summarySince: store.getSummarySince(),
+      keepingAwake: keepAwake?.active ?? false,
     };
   });
 

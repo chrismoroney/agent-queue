@@ -44,16 +44,21 @@ function App() {
           <a href="#/projects" aria-current={onProjects ? 'page' : undefined}>Projects</a>
         </nav>
         {board && (
-          <label className="inline end">
-            Run at once
-            <select
-              value={board.settings.maxConcurrent}
-              onChange={(e) => run(() => call('PUT', '/api/settings', { maxConcurrent: Number(e.target.value) }))}
-            >
-              {[...new Set([1, 2, 3, 4, 6, 8, board.settings.maxConcurrent])].sort((a, b) => a - b)
-                .map((n) => <option key={n}>{n}</option>)}
-            </select>
-          </label>
+          <div className="end controls">
+            {board.keepingAwake && (
+              <span className="muted" title="Until no tasks are running or waiting to start. Closing the lid still puts it to sleep.">Keeping this Mac awake</span>
+            )}
+            <label className="inline">
+              Run at once
+              <select
+                value={board.settings.maxConcurrent}
+                onChange={(e) => run(() => call('PUT', '/api/settings', { maxConcurrent: Number(e.target.value) }))}
+              >
+                {[...new Set([1, 2, 3, 4, 6, 8, board.settings.maxConcurrent])].sort((a, b) => a - b)
+                  .map((n) => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+          </div>
         )}
       </header>
       <main>
