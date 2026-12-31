@@ -99,6 +99,21 @@ describe('noticing merges', () => {
     expect(isMarked()).toBe(true);
   });
 
+  it('still tags a task that was archived right after the merge', async () => {
+    const { h, repo, task, branch, merges, archive, onGitHub, isMarked } = await finished();
+    git(repo, 'push', '-q', 'origin', branch);
+    onGitHub(['merge', '-q', '--no-ff', '-m', 'merge', `origin/${branch}`]);
+    await archive();
+    const archivedAt = h.store.getTask(task.id)!.archivedAt;
+    h.store.markTask(task.id, { archivedAt: Date.now() - 2 * 24 * 60 * 60_000 });
+    await merges.check(false); // archived long ago, so not worth asking GitHub about
+    expect(isMarked()).toBe(false);
+    h.store.markTask(task.id, { archivedAt });
+    await merges.check(false);
+    expect(isMarked()).toBe(true);
+    expect(h.store.getTask(task.id)!.archivedAt).toBe(archivedAt);
+  });
+
   it('looks when asked by the page, but not over and over', async () => {
     const { repo, branch, merges, isMarked } = await finished();
     git(repo, ...ID, 'merge', '-q', '--no-ff', '-m', 'merge', branch);
