@@ -301,6 +301,20 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
     return { ok: true };
   });
 
+  app.put<{ Body: { independent: boolean } }>('/api/tasks/:id/independent', {
+    schema: {
+      params,
+      body: { type: 'object', additionalProperties: false, required: ['independent'], properties: { independent: { type: 'boolean' } } },
+    },
+  }, async (request) => {
+    const task = findTask(request);
+    if (task.status !== 'queued' || scheduler.isActive(task.id)) {
+      throw new HttpError(409, 'Only a queued task can be made independent or not.');
+    }
+    scheduler.setIndependent(task.id, request.body.independent);
+    return { ok: true };
+  });
+
   app.post('/api/tasks/:id/cancel', { schema: { params } }, async (request) => {
     const task = findTask(request);
     if (task.status !== 'queued' && !scheduler.isActive(task.id)) throw new HttpError(409, 'This task is not queued or running.');

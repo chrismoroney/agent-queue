@@ -126,6 +126,12 @@ export class Scheduler {
     this.tick();
   }
 
+  /** Changes whether a queued task may run alongside others in its project. */
+  setIndependent(id: number, independent: boolean) {
+    this.store.updateTask(id, { independent });
+    this.tick();
+  }
+
   /** Queues a finished task again, on its existing branch, or on a new one if `fresh`. */
   retry(id: number, fresh: boolean) {
     this.store.updateTask(id, {
