@@ -42,7 +42,9 @@ or it will be committed with the task.
 4. The check command runs. If it fails, the agent gets one more try with the output,
    then the task becomes "Needs me".
 
-Tasks in a project run one at a time, by priority and then age, unless marked independent.
+Tasks in a project run one at a time, by priority and then age, unless marked independent. You can mark a task
+when you add it, or on its page while it is queued. Independent tasks that change the same files can conflict
+when you merge them.
 A task does not see an earlier task's changes unless it depends on it.
 The time limit covers one start of a task, from setup to the last check.
 

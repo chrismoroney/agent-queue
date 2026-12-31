@@ -89,6 +89,15 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
         <span className={`badge ${task.status}`}><span className="dot" />{statusLabel(task.status)}</span>
         {' '}{later ? startText(later) : task.waitingFor || task.statusReason}
       </p>
+      {task.status === 'queued' && (
+        <p>
+          <label className="inline">
+            <input type="checkbox" checked={task.independent} disabled={busy}
+              onChange={(e) => { const independent = e.target.checked; void run(() => call('PUT', `/api/tasks/${id}/independent`, { independent })); }} />
+            Independent: may run alongside other tasks in this project
+          </label>
+        </p>
+      )}
       {task.status === 'queued' && <StartTime key={`${task.startAt}${task.repeat}`} task={task} />}
       {(task.mergedAt || task.archivedAt || task.repeat) && (
         <p className="tags">
