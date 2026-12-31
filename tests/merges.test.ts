@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
 import { MergeWatcher } from '../src/server/merges.ts';
 import { Store } from '../src/server/store.ts';
@@ -72,6 +72,55 @@ describe('noticing merges', () => {
     expect(isMarked()).toBe(true);
   });
 
+  it('sees a squash merge that includes commits added on GitHub', async () => {
+    const { repo, branch, merges, onGitHub, isMarked } = await finished();
+    git(repo, 'push', '-q', 'origin', branch);
+    onGitHub(['checkout', '-q', branch], ['mv', 'README.md', 'READ.md'], ['commit', '-qm', 'fix from review'],
+      ['push', '-q', 'origin', branch], ['checkout', '-q', 'main']);
+    await merges.check(false);
+    expect(isMarked()).toBe(false); // pushed, but not merged yet
+    const clone = join(repo, '..', 'clone');
+    git(clone, 'merge', '--squash', branch);
+    git(clone, ...ID, 'commit', '-qm', 'squashed');
+    git(clone, 'push', '-q', 'origin', 'main', `:${branch}`); // GitHub can delete the branch as well
+    await merges.check(false);
+    expect(isMarked()).toBe(true);
+  });
+
+  it('remembers a push that git kept no record of', async () => {
+    const { h, repo, task, branch, merges, onGitHub, isMarked } = await finished();
+    git(repo, 'push', '-q', 'origin', branch);
+    git(repo, 'update-ref', '-d', `refs/remotes/origin/${branch}`); // as in a clone of a single branch
+    onGitHub(['merge', '-q', '--no-ff', '-m', 'merge', `origin/${branch}`]);
+    await merges.check(false);
+    expect(isMarked()).toBe(false);
+    h.store.markTask(task.id, { pushedAt: Date.now() });
+    await merges.check(false);
+    expect(isMarked()).toBe(true);
+  });
+
+  it('looks when asked by the page, but not over and over', async () => {
+    const { repo, branch, merges, isMarked } = await finished();
+    git(repo, ...ID, 'merge', '-q', '--no-ff', '-m', 'merge', branch);
+    const check = vi.spyOn(merges, 'check');
+    merges.look();
+    merges.look();
+    expect(check).toHaveBeenCalledTimes(1);
+    await check.mock.results[0]!.value;
+    expect(isMarked()).toBe(true);
+  });
+
+  it('keeps going after an unexpected error', async () => {
+    const { h, repo, branch, merges, isMarked } = await finished();
+    git(repo, ...ID, 'merge', '-q', '--no-ff', '-m', 'merge', branch);
+    vi.spyOn(h.store, 'listProjects').mockImplementationOnce(() => { throw new Error('odd'); });
+    expect(await merges.check(false)).toEqual(['odd']);
+    expect(merges.problems).toEqual(['odd']);
+    expect(await merges.check(false)).toEqual([]);
+    expect(merges.problems).toEqual([]);
+    expect(isMarked()).toBe(true);
+  });
+
   it('does not call unrelated or empty work merged', async () => {
     const other = await finished();
     git(other.repo, 'push', '-q', 'origin', other.branch);
@@ -134,7 +183,7 @@ it('upgrades a database from before these columns', () => {
   const file = join(tempDir(), 'queue.db');
   new Store(file).close();
   const old = new DatabaseSync(file);
-  old.exec('ALTER TABLE tasks DROP COLUMN mergedAt; ALTER TABLE tasks DROP COLUMN archivedAt; ALTER TABLE tasks DROP COLUMN startAt; ALTER TABLE tasks DROP COLUMN repeat; ALTER TABLE tasks DROP COLUMN repeatFrom');
+  old.exec('ALTER TABLE tasks DROP COLUMN mergedAt; ALTER TABLE tasks DROP COLUMN archivedAt; ALTER TABLE tasks DROP COLUMN startAt; ALTER TABLE tasks DROP COLUMN repeat; ALTER TABLE tasks DROP COLUMN repeatFrom; ALTER TABLE tasks DROP COLUMN pushedAt');
   old.close();
   const store = new Store(file);
   const p = store.createProject({

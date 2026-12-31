@@ -28,6 +28,20 @@ function App() {
   const onSummary = hash === '#/summary';
   const { newCount, running } = board ? summarize(board) : { newCount: 0, running: 0 };
 
+  // The user has often just merged something on GitHub when they come back to this page.
+  useEffect(() => {
+    const look = () => {
+      if (!document.hidden) call('POST', '/api/merges/look').catch(() => { /* the page says when the server is gone */ });
+    };
+    look();
+    addEventListener('focus', look);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      removeEventListener('focus', look);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+
   useEffect(() => {
     document.title = running > 0 ? `(${running}) Agent Queue` : 'Agent Queue';
   }, [running]);

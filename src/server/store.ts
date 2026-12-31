@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   archivedAt INTEGER,
   startAt INTEGER,
   repeat TEXT,
-  repeatFrom INTEGER
+  repeatFrom INTEGER,
+  pushedAt INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -137,7 +138,7 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
   /** Brings a database from an earlier version up to date. */
   private addMissingColumns() {
     const existing = this.db.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name);
-    const added = { mergedAt: 'INTEGER', archivedAt: 'INTEGER', startAt: 'INTEGER', repeat: 'TEXT', repeatFrom: 'INTEGER' };
+    const added = { mergedAt: 'INTEGER', archivedAt: 'INTEGER', startAt: 'INTEGER', repeat: 'TEXT', repeatFrom: 'INTEGER', pushedAt: 'INTEGER' };
     for (const [column, type] of Object.entries(added)) {
       if (!existing.includes(column)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${column} ${type}`);
     }
@@ -213,7 +214,7 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
   }
 
   /** Unlike updateTask, this leaves updatedAt alone, since that is when the task finished. */
-  markTask(id: number, values: Partial<Pick<Task, 'mergedAt' | 'archivedAt'>>) {
+  markTask(id: number, values: Partial<Pick<Task, 'pushedAt' | 'mergedAt' | 'archivedAt'>>) {
     this.update('tasks', id, values);
     this.emit('change');
   }

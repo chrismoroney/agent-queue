@@ -158,6 +158,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
       settings: store.getSettings(),
       summarySince: store.getSummarySince(),
       keepingAwake: keepAwake?.active ?? false,
+      mergeProblems: merges.problems,
     };
   });
 
@@ -340,7 +341,17 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
     return { ok: true };
   });
 
-  app.post('/api/merges/check', async () => ({ problems: await merges.check(true) }));
+  app.post('/api/merges/check', async () => {
+    const merged = () => store.listTasks().filter((t) => t.mergedAt !== null).length;
+    const before = merged();
+    const problems = await merges.check(true);
+    return { problems, found: Math.max(0, merged() - before) };
+  });
+  // The page asks for this whenever the user comes back to it. The board then updates by itself.
+  app.post('/api/merges/look', async () => {
+    merges.look();
+    return { ok: true };
+  });
 
   app.post<{ Body: { archived: boolean } }>('/api/tasks/:id/archive', {
     schema: {
@@ -367,7 +378,9 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
       throw new HttpError(409, 'Wait until this task has stopped before opening a pull request.');
     }
     try {
-      return { url: await preparePullRequest(store.getProject(task.projectId)!, task) };
+      const url = await preparePullRequest(store.getProject(task.projectId)!, task);
+      store.markTask(task.id, { pushedAt: Date.now() });
+      return { url };
     } catch (error) {
       throw new HttpError(400, (error as Error).message);
     }

@@ -137,7 +137,7 @@ export class Scheduler {
     this.store.updateTask(id, {
       status: 'queued', statusReason: '', autoRetried: false, resumeAtCheck: false, mergedAt: null, archivedAt: null,
       startAt: null,
-      ...(fresh && { branch: null, worktree: null, baseCommit: null, sessionId: null, setupDone: false }),
+      ...(fresh && { pushedAt: null, branch: null, worktree: null, baseCommit: null, sessionId: null, setupDone: false }),
     });
     this.tick();
   }

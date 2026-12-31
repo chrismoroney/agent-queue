@@ -63,6 +63,8 @@ export interface Task {
   autoRetried: boolean;
   /** Stopped while checking, so the agent need not run again. */
   resumeAtCheck: boolean;
+  /** When its branch was last pushed for a pull request. */
+  pushedAt: number | null;
   /** When its branch was first seen to be merged. */
   mergedAt: number | null;
   /** When the user archived it, which takes it off the board. */
@@ -132,6 +134,8 @@ export interface BoardState {
   summarySince: number;
   /** Whether the app is keeping this computer from going to sleep. */
   keepingAwake: boolean;
+  /** What went wrong the last time the app looked for merges, for each project. */
+  mergeProblems: string[];
 }
 
 export interface Settings {

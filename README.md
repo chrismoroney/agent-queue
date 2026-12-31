@@ -127,7 +127,8 @@ the new commits.
 ## Merged and archived tasks
 
 A finished task is marked **Merged** once its changes are in the project's base branch, here or on GitHub,
-whether by a merge, a squash or a rebase. Agent Queue looks every 5 minutes, and when you click **Check for merges**.
+whether by a merge, a squash or a rebase. Agent Queue looks every minute, when you come back
+to its page, and when you click **Check for merges**. If it cannot reach GitHub, the board says why.
 By itself, it contacts GitHub only for projects with a pushed task branch. Looking never changes your branches or files.
 
 **Archive** hides a task from the board and summary and removes its worktree folder. The branch stays, and so does
