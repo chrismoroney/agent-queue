@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { BoardState, LogLine, Run, Task } from '../shared/types.ts';
+import type { BoardState, LogLine, Repeat, Run, Task } from '../shared/types.ts';
+import { RepeatField } from './RepeatField.tsx';
 import { call, useAction } from './api.ts';
-import { duration, fromField, PROVIDER_LABELS, RUN_LABELS, startsLater, startText, statusLabel, time, toField, usageText } from './format.ts';
+import { duration, fromField, PROVIDER_LABELS, REPEAT_LABELS, RUN_LABELS, startsLater, startText, statusLabel, time, toField, usageText } from './format.ts';
 
 interface Details { task: Task & { waitingFor: string }; runs: Run[] }
 
@@ -88,9 +89,10 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
         <span className={`badge ${task.status}`}><span className="dot" />{statusLabel(task.status)}</span>
         {' '}{later ? startText(later) : task.waitingFor || task.statusReason}
       </p>
-      {task.status === 'queued' && <StartTime key={task.startAt} task={task} />}
-      {(task.mergedAt || task.archivedAt) && (
+      {task.status === 'queued' && <StartTime key={`${task.startAt}${task.repeat}`} task={task} />}
+      {(task.mergedAt || task.archivedAt || task.repeat) && (
         <p className="tags">
+          {task.repeat && <span className="tag">{REPEAT_LABELS[task.repeat]}</span>}
           {task.mergedAt && <span className="tag merged">Merged into {project?.baseBranch}</span>}
           {task.archivedAt && <span className="tag">Archived</span>}
         </p>
@@ -154,18 +156,22 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
 function StartTime({ task }: { task: Task }) {
   const [value, setValue] = useState(toField(startsLater(task)));
   const { busy, error, run } = useAction();
-  const save = (startAt: string | null) => run(() => call('PUT', `/api/tasks/${task.id}/start`, { startAt }));
+  const [repeat, setRepeat] = useState<Repeat | ''>(task.repeat ?? '');
+  const save = (body: object) => run(() => call('PUT', `/api/tasks/${task.id}/start`, body));
   return (
     <>
-      <form className="filters" onSubmit={(e) => { e.preventDefault(); void save(fromField(value)); }}>
+      <form className="filters" onSubmit={(e) => { e.preventDefault(); void save({ startAt: fromField(value), repeat: repeat || null }); }}>
         <label className="inline">Start at
           <input type="datetime-local" required value={value} onChange={(e) => setValue(e.target.value)} />
         </label>
-        <button disabled={busy || !value || value === toField(task.startAt)}>Set time</button>
+        {!task.dependsOn && <label className="inline">Repeat<RepeatField value={repeat} onChange={setRepeat} /></label>}
+        <button disabled={busy || !value || (value === toField(task.startAt) && repeat === (task.repeat ?? ''))}>Save time</button>
         {startsLater(task) && (
-          <button type="button" disabled={busy} onClick={() => save(null)} title="Starts as soon as nothing else is in the way">Start now</button>
+          <button type="button" disabled={busy} onClick={() => save({ startAt: null })}
+            title={`Starts as soon as nothing else is in the way.${task.repeat ? ' The next one still starts at its usual time.' : ''}`}>Start now</button>
         )}
       </form>
+      {task.repeat && <p className="muted">Each time, a new task is added when this one starts. Cancel this task to stop the series.</p>}
       {error && <p className="notice bad" role="alert">{error}</p>}
     </>
   );

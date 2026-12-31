@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   updatedAt INTEGER NOT NULL,
   mergedAt INTEGER,
   archivedAt INTEGER,
-  startAt INTEGER
+  startAt INTEGER,
+  repeat TEXT,
+  repeatFrom INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,7 +104,7 @@ function toRow(values: object): Row {
 
 export type NewTask = Pick<Task,
   'projectId' | 'title' | 'prompt' | 'provider' | 'dependsOn' | 'independent' | 'priority' | 'timeLimitMinutes'>
-  & Partial<Pick<Task, 'startAt'>>;
+  & Partial<Pick<Task, 'startAt' | 'repeat' | 'repeatFrom'>>;
 
 /** Emits 'change' when board data changes, and 'log' (line, taskId) for each new log line. */
 export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> {
@@ -135,8 +137,9 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
   /** Brings a database from an earlier version up to date. */
   private addMissingColumns() {
     const existing = this.db.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name);
-    for (const column of ['mergedAt', 'archivedAt', 'startAt']) {
-      if (!existing.includes(column)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${column} INTEGER`);
+    const added = { mergedAt: 'INTEGER', archivedAt: 'INTEGER', startAt: 'INTEGER', repeat: 'TEXT', repeatFrom: 'INTEGER' };
+    for (const [column, type] of Object.entries(added)) {
+      if (!existing.includes(column)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${column} ${type}`);
     }
   }
 
@@ -191,6 +194,22 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
     this.update('tasks', id, { ...values, updatedAt: Date.now() });
     this.emit('change');
     return this.getTask(id)!;
+  }
+
+  /** Adds the next task in a series and passes the repeat on to it, so that one start never adds two. */
+  addNextInSeries(task: Task, startAt: number) {
+    const { projectId, title, prompt, provider, dependsOn, independent, priority, timeLimitMinutes, repeat, repeatFrom } = task;
+    this.db.exec('BEGIN');
+    try {
+      this.createTask({
+        projectId, title, prompt, provider, dependsOn, independent, priority, timeLimitMinutes, startAt, repeat, repeatFrom,
+      });
+      this.updateTask(task.id, { repeat: null, repeatFrom: null });
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   /** Unlike updateTask, this leaves updatedAt alone, since that is when the task finished. */

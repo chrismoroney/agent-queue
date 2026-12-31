@@ -1,4 +1,4 @@
-import type { ProviderId, Run, RunStatus, TaskStatus, Usage, Task } from '../shared/types.ts';
+import type { Repeat, ProviderId, Run, RunStatus, TaskStatus, Usage, Task } from '../shared/types.ts';
 
 export const STATUSES: { id: TaskStatus; label: string }[] = [
   { id: 'queued', label: 'Queued' },
@@ -25,6 +25,8 @@ export const time = (ms: number) =>
 /** The start time of a queued task that is still to come, or null. */
 export const startsLater = (task: Pick<Task, 'status' | 'startAt'>) =>
   task.status === 'queued' && task.startAt !== null && task.startAt > Date.now() ? task.startAt : null;
+
+export const REPEAT_LABELS: Record<Repeat, string> = { daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week' };
 
 export const startText = (ms: number) => `Starts ${new Date(ms).toLocaleString(undefined, {
   weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;

@@ -62,14 +62,24 @@ for a paused provider. Several tasks that become ready together start by priorit
 Agent Queue must be running and the computer awake. If not, the task starts as soon as both are true again.
 See below for how that works on a Mac.
 
+## Repeating tasks
+
+A task with a start time can repeat every day, every weekday or every week, at the same local time. Each time is
+a new task with its own branch, starting from the base branch as it is then. The next one is added when the current
+one starts, so at most one is waiting: times missed while the computer was off run once, not several times.
+
+To change or stop a series, open its queued task. Cancelling that task ends the series. Cancelling one that is
+already running does not. **Start now** adds a run and keeps the usual times. A series carries on even if you have not merged the earlier results, and uses your plan's
+limits each time. A repeating task cannot depend on another task.
+
 ## Keeping a Mac awake
 
-While a task is running, scheduled or waiting to start, Agent Queue keeps the Mac from going to sleep when idle,
+While a task is running, waiting to start or due to start within 12 hours, Agent Queue keeps the Mac from going to sleep when idle,
 and the top of the page says so. The display can still turn off. Once nothing is left to run, the Mac can sleep again.
 A task that waits for one that failed does not count.
 
-It cannot wake a sleeping Mac, and closing a laptop's lid still puts it to sleep. A task scheduled for next week
-keeps the Mac awake until then. Set `AGENT_QUEUE_KEEP_AWAKE=0` to turn this off. On Linux it does nothing.
+It cannot wake a sleeping Mac, and closing a laptop's lid still puts it to sleep. So a Mac that
+is asleep when a task is due starts it late. Set `AGENT_QUEUE_KEEP_AWAKE=0` to turn this off. On Linux it does nothing.
 
 ## Summary
 
@@ -137,4 +147,4 @@ curl http://127.0.0.1:4747/api/tasks \
 
 `project` is a name or id. Optional: `title`, `provider`, `dependsOn` (a task id),
 `independent`, `priority`, `timeLimitMinutes`,
-`startAt` (such as `2027-01-31T02:00`, in local time).
+`startAt` (such as `2027-01-31T02:00`, in local time), and with it `repeat` (`daily`, `weekdays` or `weekly`).

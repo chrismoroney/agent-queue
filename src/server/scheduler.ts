@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { LogKind, Project, Run, RunStatus, Task, TaskStatus, Usage } from '../shared/types.ts';
+import type { LogKind, Project, Repeat, Run, RunStatus, Task, TaskStatus, Usage } from '../shared/types.ts';
 import * as git from './git.ts';
 import { processStartTime, runProcess, stopOrphan } from './process.ts';
+import { nextRepeat } from './repeat.ts';
 import type { ProviderMap } from './providers/types.ts';
 import type { Store } from './store.ts';
 
@@ -113,12 +114,15 @@ export class Scheduler {
   cancel(id: number) {
     const running = this.active.get(id);
     if (running) return running.controller.abort('cancel' satisfies StopReason);
-    this.store.updateTask(id, { status: 'failed', statusReason: 'Cancelled before it ran.' });
+    this.store.updateTask(id, { status: 'failed', statusReason: 'Cancelled before it ran.', repeat: null, repeatFrom: null });
   }
 
-  /** Changes when a queued task may start. Null means as soon as possible. */
-  setStart(id: number, startAt: number | null) {
-    this.store.updateTask(id, { startAt });
+  /**
+   * Changes when a queued task may start. Null means as soon as possible, which leaves the rest
+   * of its series as it was.
+   */
+  setStart(id: number, startAt: number | null, repeat: Repeat | null) {
+    this.store.updateTask(id, { startAt, ...(startAt !== null && { repeat, repeatFrom: repeat && startAt }) });
     this.tick();
   }
 
@@ -148,6 +152,9 @@ export class Scheduler {
   isActive(id: number) { return this.active.has(id); }
 
   private launch(task: Task) {
+    if (task.repeat && task.repeatFrom !== null) {
+      this.store.addNextInSeries(task, nextRepeat(task.repeat, task.repeatFrom, Date.now()));
+    }
     const controller = new AbortController();
     const timer = setTimeout(
       () => controller.abort('timeout' satisfies StopReason), task.timeLimitMinutes * 60_000);

@@ -3,8 +3,8 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { PROVIDER_IDS } from '../shared/types.ts';
-import type { BoardState, LogLine, ProjectInput, ProviderId, ProviderState, Settings, Task } from '../shared/types.ts';
+import { PROVIDER_IDS, REPEATS } from '../shared/types.ts';
+import type { BoardState, LogLine, ProjectInput, ProviderId, ProviderState, Repeat, Settings, Task } from '../shared/types.ts';
 import { findClaudeProjects, samePath } from './discover.ts';
 import { branchExists, diffText, validateRepo } from './git.ts';
 import type { KeepAwake } from './keep-awake.ts';
@@ -59,6 +59,7 @@ const startAt = {
   anyOf: [{ type: 'string', maxLength: 40, pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}' }, { type: 'null' }],
   description: 'Like 2027-01-31T02:00, in local time unless it ends with Z or an offset',
 } as const;
+const repeat = { enum: [...REPEATS, null] } as const;
 const YEAR_MS = 366 * 24 * 60 * 60_000;
 
 function parseStart(value: string | null | undefined): number | null {
@@ -85,6 +86,7 @@ const taskBody = {
     priority: { type: 'integer', minimum: -1000, maximum: 1000, default: 0 },
     timeLimitMinutes: { type: 'number', minimum: 1, maximum: 1440, default: 60 },
     startAt,
+    repeat,
   },
 } as const;
 
@@ -98,6 +100,7 @@ interface TaskBody {
   priority: number;
   timeLimitMinutes: number;
   startAt?: string | null;
+  repeat?: Repeat | null;
 }
 
 export function buildApp({ store, scheduler, merges, keepAwake, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
@@ -247,6 +250,9 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
     if (body.dependsOn && store.getTask(body.dependsOn)?.projectId !== project.id) {
       throw new HttpError(400, 'A task can only depend on a task in the same project.');
     }
+    const startAt = parseStart(body.startAt);
+    if (body.repeat && startAt === null) throw new HttpError(400, 'A repeating task needs a start time.');
+    if (body.repeat && body.dependsOn) throw new HttpError(400, 'A repeating task cannot depend on another task.');
     const prompt = body.prompt.trim();
     const task = store.createTask({
       projectId: project.id,
@@ -257,7 +263,9 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
       independent: body.independent,
       priority: body.priority,
       timeLimitMinutes: body.timeLimitMinutes,
-      startAt: parseStart(body.startAt),
+      startAt,
+      repeat: body.repeat ?? null,
+      repeatFrom: body.repeat ? startAt : null,
     });
     scheduler.tick();
     reply.code(201);
@@ -277,14 +285,19 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
     return { diff: diff.length > MAX_DIFF ? `${diff.slice(0, MAX_DIFF)}\n… (truncated)` : diff };
   });
 
-  app.put<{ Body: { startAt: string | null } }>('/api/tasks/:id/start', {
-    schema: { params, body: { type: 'object', additionalProperties: false, required: ['startAt'], properties: { startAt } } },
+  app.put<{ Body: { startAt: string | null; repeat?: Repeat | null } }>('/api/tasks/:id/start', {
+    schema: { params, body: { type: 'object', additionalProperties: false, required: ['startAt'], properties: { startAt, repeat } } },
   }, async (request) => {
     const task = findTask(request);
     if (task.status !== 'queued' || scheduler.isActive(task.id)) {
       throw new HttpError(409, 'Only a queued task can have its start time changed.');
     }
-    scheduler.setStart(task.id, parseStart(request.body.startAt));
+    const startAt = parseStart(request.body.startAt);
+    // Left out, it stays as it is.
+    const repeats = request.body.repeat === undefined ? task.repeat : request.body.repeat;
+    if (request.body.repeat && startAt === null) throw new HttpError(400, 'A repeating task needs a start time.');
+    if (repeats && task.dependsOn) throw new HttpError(400, 'A repeating task cannot depend on another task.');
+    scheduler.setStart(task.id, startAt, repeats);
     return { ok: true };
   });
 
