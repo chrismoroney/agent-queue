@@ -35,7 +35,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   autoRetried INTEGER NOT NULL DEFAULT 0,
   resumeAtCheck INTEGER NOT NULL DEFAULT 0,
   createdAt INTEGER NOT NULL,
-  updatedAt INTEGER NOT NULL
+  updatedAt INTEGER NOT NULL,
+  mergedAt INTEGER,
+  archivedAt INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -114,6 +116,7 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
       this.db.exec(`PRAGMA busy_timeout = 500; PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL;
         PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;`);
       this.db.exec(SCHEMA);
+      this.addMissingColumns();
       this.db.exec('BEGIN EXCLUSIVE; COMMIT');
     } catch (error) {
       this.db.close();
@@ -126,6 +129,14 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
   }
 
   close() { this.db.close(); }
+
+  /** Brings a database from an earlier version up to date. */
+  private addMissingColumns() {
+    const existing = this.db.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name);
+    for (const column of ['mergedAt', 'archivedAt']) {
+      if (!existing.includes(column)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${column} INTEGER`);
+    }
+  }
 
   // Table and column names below always come from this codebase, never from requests.
   private insert(table: string, values: object): number {
@@ -178,6 +189,12 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
     this.update('tasks', id, { ...values, updatedAt: Date.now() });
     this.emit('change');
     return this.getTask(id)!;
+  }
+
+  /** Unlike updateTask, this leaves updatedAt alone, since that is when the task finished. */
+  markTask(id: number, values: Partial<Pick<Task, 'mergedAt' | 'archivedAt'>>) {
+    this.update('tasks', id, values);
+    this.emit('change');
   }
 
   // Runs

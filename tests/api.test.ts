@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
+import { MergeWatcher } from '../src/server/merges.ts';
 import { Store } from '../src/server/store.ts';
 import { Harness, makeRepo } from './helpers.ts';
 
@@ -8,7 +9,7 @@ const HOST = '127.0.0.1:4747';
 
 function setup() {
   const h = new Harness();
-  const app = buildApp({ ...h, dataDir: h.dir, port: 4747 });
+  const app = buildApp({ ...h, merges: new MergeWatcher(h.store), dataDir: h.dir, port: 4747 });
   const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object, headers = {}) =>
     app.inject({ method, url, payload, headers: { host: HOST, ...headers } });
   return { h, app, call };

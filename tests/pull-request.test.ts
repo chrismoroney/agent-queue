@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
+import { MergeWatcher } from '../src/server/merges.ts';
 import { parseGitHubRepo, pullRequestUrl } from '../src/server/pull-request.ts';
 import type { NewTask } from '../src/server/store.ts';
 import { git, Harness } from './helpers.ts';
@@ -22,7 +23,7 @@ async function finished(values: Partial<NewTask> = {}, origin: string | null = O
   const t = h.task(p.id, { title: 'Add a & b', prompt: 'line one\nline two', ...values });
   await h.scheduler.start();
   const task = await h.until(t.id, 'done');
-  const app = buildApp({ ...h, dataDir: h.dir, port: 4747 });
+  const app = buildApp({ ...h, merges: new MergeWatcher(h.store), dataDir: h.dir, port: 4747 });
   const open = () => app.inject({ method: 'POST', url: `/api/tasks/${t.id}/pull-request`, headers: { host: '127.0.0.1:4747' } });
   return { h, p, remote, task, open };
 }

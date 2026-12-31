@@ -16,7 +16,8 @@ export interface Summary {
   upTo: number;
 }
 
-export function summarize({ tasks, summarySince }: Pick<BoardState, 'tasks' | 'summarySince'>): Summary {
+export function summarize({ tasks: all, summarySince }: Pick<BoardState, 'tasks' | 'summarySince'>): Summary {
+  const tasks = all.filter((t) => !t.archivedAt);
   // A task's last update is when it reached its final status.
   const latestFirst = [...tasks].sort((a, b) => b.updatedAt - a.updatedAt);
   const isNew = (task: BoardTask) => task.updatedAt > summarySince;

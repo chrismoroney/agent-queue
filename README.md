@@ -48,7 +48,7 @@ The time limit covers one start of a task, from setup to the last check.
 Files that setup or the check create are committed too unless git ignores them,
 so keep things like `node_modules` in `.gitignore`.
 
-Worktrees stay until you remove them with `git worktree remove <path>`. The branch is kept.
+Worktrees stay until you archive the task. The branch is kept.
 
 ## Summary
 
@@ -90,6 +90,15 @@ When a task has changes, its page has a **Push and open pull request** button. I
 to the project's `origin` on GitHub with your usual git login, then opens GitHub's pull request page with the
 title and prompt filled in. Nothing is created until you confirm it there. After a retry, use it again to push
 the new commits.
+
+## Merged and archived tasks
+
+A finished task is marked **Merged** once its changes are in the project's base branch, here or on GitHub,
+whether by a merge, a squash or a rebase. Agent Queue looks every 5 minutes, and when you click **Check for merges**.
+By itself, it contacts GitHub only for projects with a pushed task branch. Looking never changes your branches or files.
+
+**Archive** hides a task from the board and summary and removes its worktree folder. The branch stays, and so does
+the folder if it holds uncommitted work. Tick **Show archived** to find a task again.
 
 ## Try the fake agent
 

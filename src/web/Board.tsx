@@ -6,8 +6,24 @@ import { count, PROVIDER_LABELS, STATUSES } from './format.ts';
 export function Board({ board }: { board: BoardState }) {
   const [project, setProject] = useState(0);
   const [provider, setProvider] = useState<ProviderId | ''>('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
+  const { busy, error, run } = useAction();
   const tasks = board.tasks.filter((t) =>
-    (!project || t.projectId === project) && (!provider || t.provider === provider));
+    (showArchived || !t.archivedAt) && (!project || t.projectId === project) && (!provider || t.provider === provider));
+  const merged = tasks.filter((t) => t.mergedAt && !t.archivedAt && t.status !== 'queued');
+  const checkMerges = () => run(async () => {
+    setNotes([]);
+    const { problems } = await call<{ problems: string[] }>('POST', '/api/merges/check');
+    setNotes(problems.length ? problems : ['Checked. Merged tasks are marked on the board.']);
+  });
+  const archiveMerged = () => run(async () => {
+    setNotes([]);
+    for (const task of merged) {
+      const { note } = await call<{ note: string }>('POST', `/api/tasks/${task.id}/archive`, { archived: true });
+      if (note) setNotes((n) => [...n, note]);
+    }
+  });
   const projectName = (id: number) => board.projects.find((p) => p.id === id)?.name ?? '';
 
   return (
@@ -26,7 +42,19 @@ export function Board({ board }: { board: BoardState }) {
             {board.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
+        <label className="inline">
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          Show archived
+        </label>
+        <button disabled={busy} onClick={checkMerges}>Check for merges</button>
+        {merged.length > 0 && (
+          <button disabled={busy} onClick={archiveMerged} title="Hides them and removes their worktree folders. Branches stay.">
+            Archive {count(merged.length, 'merged task')}
+          </button>
+        )}
       </div>
+      {error && <p className="notice bad" role="alert">{error}</p>}
+      {notes.map((note) => <p className="muted" role="status" key={note}>{note}</p>)}
       <div className="board">
         {STATUSES.map(({ id, label }) => {
           let column = tasks.filter((t) => t.status === id);
@@ -50,6 +78,12 @@ function Card({ task, project }: { task: BoardTask; project: string }) {
   return (
     <a className="card" href={`#/task/${task.id}`}>
       <span className="title">{task.title}</span>
+      {(task.mergedAt || task.archivedAt) && (
+        <span className="tags">
+          {task.mergedAt && <span className="tag merged">Merged</span>}
+          {task.archivedAt && <span className="tag">Archived</span>}
+        </span>
+      )}
       <span className="muted">#{task.id} · {project} · {PROVIDER_LABELS[task.provider]}</span>
       {(task.priority !== 0 || task.independent) && (
         <span className="muted">
@@ -115,7 +149,7 @@ function QuickAdd({ board }: { board: BoardState }) {
           <label className="grow">Depends on
             <select value={form.dependsOn} onChange={(e) => set({ dependsOn: Number(e.target.value) })}>
               <option value={0}>Nothing: start from {project.baseBranch}</option>
-              {board.tasks.filter((t) => t.projectId === project.id).sort((a, b) => b.id - a.id)
+              {board.tasks.filter((t) => t.projectId === project.id && !t.archivedAt).sort((a, b) => b.id - a.id)
                 .map((t) => <option key={t.id} value={t.id}>#{t.id} {t.title}</option>)}
             </select>
           </label>
