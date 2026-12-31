@@ -75,12 +75,17 @@ export async function originUrls(repo: string): Promise<string[]> {
 export const wasPushed = (repo: string, branch: string) =>
   succeeds(repo, ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`]);
 
-/** Updates origin/<branch>, as any git app does. It changes no local branch and no files. */
+/**
+ * Updates origin/<branch> and what is known of the task branches there, as any git app does.
+ * It changes no local branch and no files.
+ */
 export async function fetchBranch(repo: string, branch: string) {
   // This runs in the background, so SSH must fail rather than ask for a password.
   const ownSsh = process.env.GIT_SSH_COMMAND || (await git(repo, ['config', '--get', 'core.sshCommand']).catch(() => ''));
   const quiet = ownSsh ? [] : ['-c', 'core.sshCommand=ssh -o BatchMode=yes'];
-  await git(repo, [...quiet, 'fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], { timeout: 60_000 });
+  await git(repo, [...quiet, 'fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
+    // A pattern does not fail if a branch was deleted on the remote, and keeps its last known commit.
+    '+refs/heads/agent-queue/*:refs/remotes/origin/agent-queue/*'], { timeout: 60_000 });
 }
 
 /** The latest known commits of a branch, here and on the remote. */
@@ -88,6 +93,16 @@ export async function baseTips(repo: string, branch: string): Promise<string[]> 
   const tips = await Promise.all([`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]
     .map((ref) => git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => '')));
   return [...new Set(tips.map((t) => t.trim()).filter(Boolean))];
+}
+
+/** A task branch's latest commits: here, and on the remote if commits were added to it there. */
+export async function taskTips(repo: string, branch: string): Promise<string[]> {
+  const local = await branchTip(repo, branch).catch(() => null);
+  if (!local) return [];
+  const remote = await git(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}^{commit}`])
+    .then((tip) => tip.trim(), () => '');
+  const added = remote && remote !== local && (await succeeds(repo, ['merge-base', '--is-ancestor', local, remote]));
+  return added ? [local, remote] : [local];
 }
 
 /** Whether a commit's changes are in `base`, by a merge, a rebase or a squash. */

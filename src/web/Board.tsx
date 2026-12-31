@@ -15,8 +15,9 @@ export function Board({ board }: { board: BoardState }) {
   const merged = tasks.filter((t) => t.mergedAt && !t.archivedAt && t.status !== 'queued');
   const checkMerges = () => run(async () => {
     setNotes([]);
-    const { problems } = await call<{ problems: string[] }>('POST', '/api/merges/check');
-    setNotes(problems.length ? problems : ['Checked. Merged tasks are marked on the board.']);
+    const { problems, found } = await call<{ problems: string[]; found: number }>('POST', '/api/merges/check');
+    if (found) setNotes([`Found ${count(found, 'newly merged task')}.`]);
+    else if (!problems.length) setNotes(['Checked. No newly merged tasks.']);
   });
   const archiveMerged = () => run(async () => {
     setNotes([]);
@@ -55,6 +56,9 @@ export function Board({ board }: { board: BoardState }) {
         )}
       </div>
       {error && <p className="notice bad" role="alert">{error}</p>}
+      {board.mergeProblems.map((problem) => (
+        <p className="notice warn" role="status" key={problem}><span>Could not check GitHub for merges. {problem}</span></p>
+      ))}
       {notes.map((note) => <p className="muted" role="status" key={note}>{note}</p>)}
       <div className="board">
         {STATUSES.map(({ id, label }) => {

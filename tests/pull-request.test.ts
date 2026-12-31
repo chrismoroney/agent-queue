@@ -30,7 +30,7 @@ async function finished(values: Partial<NewTask> = {}, origin: string | null = O
 
 describe('opening a pull request', () => {
   it('pushes only that branch and links to a filled-in page', async () => {
-    const { p, remote, task, open } = await finished();
+    const { h, p, remote, task, open } = await finished();
     expect(git(remote, 'branch')).toBe(''); // nothing is pushed before it is asked for
     const response = await open();
     expect(response.statusCode).toBe(200);
@@ -41,6 +41,7 @@ describe('opening a pull request', () => {
     expect(response.body).not.toContain('secret-token');
     expect(git(remote, 'for-each-ref', '--format=%(refname:short)')).toBe(task.branch);
     expect(git(remote, 'rev-parse', task.branch!)).toBe(git(p.repoPath, 'rev-parse', task.branch!));
+    expect(h.store.getTask(task.id)!.pushedAt).not.toBeNull();
     expect((await open()).statusCode).toBe(200); // again is harmless
   });
 
