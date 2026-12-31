@@ -9,6 +9,7 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
   const [details, setDetails] = useState<Details | null>(null);
   const [diff, setDiff] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [pullRequestUrl, setPullRequestUrl] = useState('');
   const { busy, error, run } = useAction();
   const now = useNow();
 
@@ -39,6 +40,22 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
   const active = task.status === 'running' || task.status === 'checking';
   const retryable = task.status === 'failed' || task.status === 'needs_me';
   const lastCheck = runs.findLast((r) => r.checkResult !== null);
+  const canOpenPullRequest = !active && task.status !== 'queued' && !!runs.findLast((r) => r.diffSummary)?.diffSummary?.files;
+  const openPullRequest = () => {
+    // Opened right away, because browsers block a new tab that comes later.
+    const tab = window.open('', '_blank');
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = 'Pushing…';
+      tab.document.body.textContent = `Pushing ${task.branch} to GitHub…`;
+    }
+    void run(async () => {
+      setPullRequestUrl('');
+      const { url } = await call<{ url: string }>('POST', `/api/tasks/${id}/pull-request`);
+      setPullRequestUrl(url);
+      if (tab) tab.location.href = url;
+    }).then((ok) => { if (!ok) tab?.close(); });
+  };
   const act = (path: string, body: object = {}) => run(() => call('POST', `/api/tasks/${id}/${path}`, body));
 
   return (
@@ -46,6 +63,10 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
       <div className="heading">
         <h2>{task.title}</h2>
         <div className="buttons">
+          {canOpenPullRequest && (
+            <button className={task.status === 'done' ? 'primary' : undefined} disabled={busy} onClick={openPullRequest}
+              title="Pushes this task's branch to GitHub, then opens the pull request page">Push and open pull request</button>
+          )}
           {(active || task.status === 'queued') && <button className="danger" disabled={busy} onClick={() => act('cancel')}>Cancel</button>}
           {retryable && <button className="primary" disabled={busy} onClick={() => act('retry')}>Retry</button>}
           {retryable && task.branch && (
@@ -58,6 +79,11 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
         {' '}{task.waitingFor || task.statusReason}
       </p>
       {error && <p className="notice bad" role="alert">{error}</p>}
+      {pullRequestUrl && (
+        <p className="notice good" role="status">
+          <span>The branch is on GitHub. <a href={pullRequestUrl} target="_blank" rel="noreferrer">Finish the pull request there</a>.</span>
+        </p>
+      )}
 
       <dl className="panel">
         <dt>Project</dt><dd>{project?.name}</dd>

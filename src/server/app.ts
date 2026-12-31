@@ -7,6 +7,7 @@ import { PROVIDER_IDS } from '../shared/types.ts';
 import type { BoardState, LogLine, ProjectInput, ProviderId, ProviderState, Settings, Task } from '../shared/types.ts';
 import { findClaudeProjects, samePath } from './discover.ts';
 import { branchExists, diffText, validateRepo } from './git.ts';
+import { preparePullRequest } from './pull-request.ts';
 import type { ProviderMap } from './providers/types.ts';
 import type { Scheduler } from './scheduler.ts';
 import type { Store } from './store.ts';
@@ -273,6 +274,18 @@ export function buildApp({ store, scheduler, providers, port, dataDir, webRoot }
     }
     scheduler.retry(task.id, request.body.fresh ?? false);
     return { ok: true };
+  });
+
+  app.post('/api/tasks/:id/pull-request', { schema: { params } }, async (request) => {
+    const task = findTask(request);
+    if (task.status === 'queued' || scheduler.isActive(task.id)) {
+      throw new HttpError(409, 'Wait until this task has stopped before opening a pull request.');
+    }
+    try {
+      return { url: await preparePullRequest(store.getProject(task.projectId)!, task) };
+    } catch (error) {
+      throw new HttpError(400, (error as Error).message);
+    }
   });
 
   // Live updates, as server-sent events
