@@ -1,7 +1,8 @@
 # Agent Queue
 
 A local web app that runs a backlog of coding prompts across your git projects.
-Each task gets its own branch and worktree. Nothing is ever merged, pushed or deleted for you.
+Each task gets its own branch and worktree. Nothing is ever merged or deleted for you,
+and nothing is pushed unless you ask for a pull request.
 
 It has a queue, scheduler and board, with **Claude Code**, **Codex** and a **fake** agent.
 
@@ -82,6 +83,13 @@ It was built against Codex 0.180.0.
 - Codex loads a project's own Codex settings and MCP servers only if you have trusted that project.
 - At a usage limit, Codex's tasks pause until the time in Codex's message. If Codex is signed out or
   missing, they pause for 30 minutes at a time.
+
+## Pull requests
+
+When a task has changes, its page has a **Push and open pull request** button. It pushes that task's branch
+to the project's `origin` on GitHub with your usual git login, then opens GitHub's pull request page with the
+title and prompt filled in. Nothing is created until you confirm it there. After a retry, use it again to push
+the new commits.
 
 ## Try the fake agent
 

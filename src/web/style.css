@@ -63,6 +63,7 @@ summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 14px; border: 1px solid; border-radius: 8px; background: var(--panel); }
 .notice button, .heading button { flex: none; }
 .notice.bad { border-color: var(--bad); }
+.notice.good { border-color: var(--good); }
 .notice.warn { border-color: var(--warn); }
 
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; }

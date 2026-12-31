@@ -6,7 +6,10 @@ import type { DiffSummary } from '../shared/types.ts';
 
 const exec = promisify(execFile);
 
-/** Runs git with no shell. This app never calls merge, push or branch deletion. */
+/**
+ * Runs git with no shell. This app never merges or deletes a branch, and pushes
+ * only a task's own branch, when the user asks for a pull request.
+ */
 async function git(cwd: string, args: string[], options: { timeout?: number; maxBuffer?: number } = {}) {
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true' };
   // Set when the server is itself started from a git hook; they would point git at the wrong repo.
@@ -18,7 +21,9 @@ async function git(cwd: string, args: string[], options: { timeout?: number; max
     return stdout;
   } catch (error) {
     const { stderr, stdout, message } = error as { stderr?: string; stdout?: string; message: string };
-    throw new Error(`git ${args[0]} failed: ${(stderr || stdout || message).trim()}`);
+    // Some remote addresses have a password or token in them.
+    const reason = (stderr || stdout || message).trim().replace(/:\/\/[^/@\s]+@/g, '://');
+    throw new Error(`git ${args[0]} failed: ${reason}`);
   }
 }
 
@@ -55,6 +60,19 @@ export async function findRepo(folder: string): Promise<{ path: string; baseBran
     if (baseBranch && (await branchExists(path, baseBranch))) return { path, baseBranch };
   }
   return null;
+}
+
+/** The origin remote's address, as written and after the user's own git shortcuts are applied. */
+export async function originUrls(repo: string): Promise<string[]> {
+  const urls = await Promise.all([['config', '--get', 'remote.origin.url'], ['remote', 'get-url', 'origin']]
+    .map((args) => git(repo, args).catch(() => '')));
+  return urls.map((url) => url.trim()).filter(Boolean);
+}
+
+/** Never forces, so it cannot overwrite work that is already on the remote. */
+export async function pushBranch(repo: string, branch: string) {
+  // The repo's own pre-push hook runs, and may be slow.
+  await git(repo, ['push', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], { timeout: 5 * 60_000 });
 }
 
 export async function branchTip(repo: string, branch: string) {
