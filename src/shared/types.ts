@@ -96,6 +96,8 @@ export interface Run {
   diffSummary: DiffSummary | null;
   checkResult: 'passed' | 'failed' | 'skipped' | null;
   checkOutput: string;
+  /** The agent's final answer, as Markdown. Empty if it did not finish. */
+  output: string;
   usage: Usage | null;
   error: string;
   /** The live child process, kept so a restarted server can stop it. */
@@ -122,7 +124,8 @@ export interface ProviderState {
 export interface BoardTask extends Task {
   /** For queued tasks: what it is waiting for, or '' if nothing. */
   waitingFor: string;
-  lastRun: Run | null;
+  /** Without its long texts, since the board is sent on every change. */
+  lastRun: Omit<Run, 'output' | 'checkOutput'> | null;
 }
 
 export interface BoardState {

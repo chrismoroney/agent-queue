@@ -153,7 +153,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, limited = false,
 
   // Board
   app.get('/api/state', async (): Promise<BoardState> => {
-    const runs = new Map(store.lastRuns().map((run) => [run.taskId, run]));
+    const runs = new Map(store.lastRuns().map(({ output: _, checkOutput: __, ...run }) => [run.taskId, run]));
     return {
       projects: store.listProjects(),
       tasks: store.listTasks().map((task) => ({
