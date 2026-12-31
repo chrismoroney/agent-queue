@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { FoundProject, ProviderId } from '../shared/types.ts';
+import type { BoardState, FoundProject } from '../shared/types.ts';
 import { call, useAction } from './api.ts';
-import { count } from './format.ts';
+import { count, PROVIDER_LABELS } from './format.ts';
 
 type Row = FoundProject & { picked: boolean; error: string };
 
-export function ImportProjects({ onClose }: { onClose: () => void }) {
+export function ImportProjects({ board, onClose }: { board: BoardState; onClose: () => void }) {
+  // Claude Code has been used in these, unless this computer may not use it.
+  const ids = board.providers.map((p) => p.id);
+  const provider = ids.includes('claude') ? 'claude' : ids[0]!;
   const [rows, setRows] = useState<Row[] | null>(null);
   const { busy, error, run } = useAction();
   const set = (repoPath: string, values: Partial<Row>) =>
@@ -20,11 +23,10 @@ export function ImportProjects({ onClose }: { onClose: () => void }) {
 
   const picked = rows?.filter((r) => r.picked) ?? [];
   const add = () => run(async () => {
-    const claude: ProviderId = 'claude';
     let failed = 0;
     for (const { picked: _, error: __, ...project } of picked) {
       try {
-        await call('POST', '/api/projects', { ...project, allowedProviders: [claude], defaultProvider: claude });
+        await call('POST', '/api/projects', { ...project, allowedProviders: [provider], defaultProvider: provider });
         setRows((all) => all!.filter((r) => r.repoPath !== project.repoPath));
       } catch (e) {
         failed++;
@@ -47,7 +49,7 @@ export function ImportProjects({ onClose }: { onClose: () => void }) {
         <>
           <p className="muted">
             Pick the ones to add. The commands are guesses from each repository's files, so check them.
-            They will be allowed to use Claude Code only, which you can change later.
+            They will be allowed to use {PROVIDER_LABELS[provider]} only, which you can change later.
           </p>
           <label className="inline">
             <input type="checkbox" checked={picked.length === rows.length}

@@ -59,6 +59,7 @@ function App() {
         </nav>
         {board && (
           <div className="end controls">
+            {board.limited && <span className="muted">{board.providers.map((p) => p.label).join(' and ')} only</span>}
             {board.keepingAwake && (
               <span className="muted" title="Until no tasks are running or due to start within 12 hours. Closing the lid still puts it to sleep.">Keeping this Mac awake</span>
             )}

@@ -16,8 +16,11 @@ export function Projects({ board }: { board: BoardState }) {
           {editing !== 'new' && <button onClick={() => setEditing('new')}>Add project</button>}
         </div>
       </div>
+      {board.limited && (
+        <p className="muted">This computer is limited to {board.providers.map((p) => p.label).join(' and ')} by config.json in Agent Queue's data folder.</p>
+      )}
       {board.projects.length === 0 && <p className="muted">Add a git repository to start queueing tasks for it.</p>}
-      {importing && <ImportProjects onClose={() => setImporting(false)} />}
+      {importing && <ImportProjects board={board} onClose={() => setImporting(false)} />}
       {editing === 'new' && <ProjectForm board={board} onClose={() => setEditing(null)} />}
       {board.projects.map((p) => editing === p.id
         ? <ProjectForm key={p.id} board={board} project={p} onClose={() => setEditing(null)} />
@@ -33,7 +36,8 @@ export function Projects({ board }: { board: BoardState }) {
               <dt>Setup command</dt><dd>{p.setupCommand ? <code>{p.setupCommand}</code> : 'None'}</dd>
               <dt>Check command</dt><dd>{p.checkCommand ? <code>{p.checkCommand}</code> : 'None'}</dd>
               <dt>Providers</dt>
-              <dd>{p.allowedProviders.map((id) => PROVIDER_LABELS[id] + (id === p.defaultProvider ? ' (default)' : '')).join(', ')}</dd>
+              <dd>{p.allowedProviders.map((id) => PROVIDER_LABELS[id] + (id === p.defaultProvider ? ' (default)' : '')
+                + (board.providers.some((b) => b.id === id) ? '' : ' (turned off on this computer)')).join(', ')}</dd>
             </dl>
           </section>
         ))}
@@ -48,11 +52,13 @@ function ProjectForm({ board, project, onClose }: { board: BoardState; project?:
     if (!project) {
       return {
         name: '', repoPath: '', baseBranch: 'main', setupCommand: '', checkCommand: '',
-        allowedProviders: real, defaultProvider: first,
+        allowedProviders: real.length ? real : [first], defaultProvider: first,
       };
     }
     const { id: _, ...input } = project;
-    return input;
+    // This computer may not use everything that the project was set up with.
+    const allowed = input.allowedProviders.filter((p) => board.providers.some((b) => b.id === p));
+    return { ...input, allowedProviders: allowed, defaultProvider: allowed.includes(input.defaultProvider) ? input.defaultProvider : allowed[0] ?? first };
   });
   const { busy, error, run } = useAction();
   const set = (values: Partial<ProjectInput>) => setForm((f) => ({ ...f, ...values }));

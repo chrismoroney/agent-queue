@@ -26,7 +26,10 @@ export interface AppOptions {
   merges: MergeWatcher;
   /** Only on a Mac. */
   keepAwake?: KeepAwake;
+  /** Only these can be used, whatever a project allows. */
   providers: ProviderMap;
+  /** Whether the user's config file left some out. */
+  limited?: boolean;
   port: number;
   /** Where task worktrees and other data live. */
   dataDir: string;
@@ -103,7 +106,7 @@ interface TaskBody {
   repeat?: Repeat | null;
 }
 
-export function buildApp({ store, scheduler, merges, keepAwake, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
+export function buildApp({ store, scheduler, merges, keepAwake, limited = false, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
   const app = Fastify({
     forceCloseConnections: true,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allowUnionTypes: true } },
@@ -139,6 +142,8 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
     return task;
   };
 
+  const turnedOff = (id: ProviderId) => `The ${id} provider is turned off on this computer.`;
+
   const listProviders = (): ProviderState[] => [...providers.values()].map((p) => {
     const pause = store.getPause(p.id);
     return { id: p.id, label: p.label, pausedUntil: pause?.until ?? null, pauseReason: pause?.reason ?? '' };
@@ -159,6 +164,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
       summarySince: store.getSummarySince(),
       keepingAwake: keepAwake?.active ?? false,
       mergeProblems: merges.problems,
+      limited,
     };
   });
 
@@ -199,7 +205,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
   const cleanProject = async (input: ProjectInput, existingId?: number): Promise<ProjectInput> => {
     const clean = { ...input, name: input.name.trim(), baseBranch: input.baseBranch.trim() };
     const unavailable = clean.allowedProviders.find((p) => !providers.has(p));
-    if (unavailable) throw new HttpError(400, `The ${unavailable} provider is not available yet.`);
+    if (unavailable) throw new HttpError(400, turnedOff(unavailable));
     if (!clean.allowedProviders.includes(clean.defaultProvider)) {
       throw new HttpError(400, 'The default provider must be one of the allowed providers.');
     }
@@ -248,6 +254,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
     if (!project.allowedProviders.includes(chosen)) {
       throw new HttpError(400, `${project.name} does not allow the ${chosen} provider.`);
     }
+    if (!providers.has(chosen)) throw new HttpError(400, turnedOff(chosen));
     if (body.dependsOn && store.getTask(body.dependsOn)?.projectId !== project.id) {
       throw new HttpError(400, 'A task can only depend on a task in the same project.');
     }
@@ -337,6 +344,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, providers, port,
     if (!project.allowedProviders.includes(task.provider)) {
       throw new HttpError(400, `${project.name} does not allow the ${task.provider} provider.`);
     }
+    if (!providers.has(task.provider)) throw new HttpError(400, turnedOff(task.provider));
     scheduler.retry(task.id, request.body.fresh ?? false);
     return { ok: true };
   });
