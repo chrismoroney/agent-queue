@@ -123,6 +123,8 @@ export interface BoardState {
   settings: Settings;
   /** When the summary was last cleared, or 0. */
   summarySince: number;
+  /** Whether the app is keeping this computer from going to sleep. */
+  keepingAwake: boolean;
 }
 
 export interface Settings {

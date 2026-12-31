@@ -22,6 +22,7 @@ restart it after changing the server. `npm test` runs the tests.
 |---|---|---|
 | `AGENT_QUEUE_PORT` | `4747` | Port on 127.0.0.1 |
 | `AGENT_QUEUE_HOME` | `~/.agent-queue` | Database, logs and worktrees |
+| `AGENT_QUEUE_KEEP_AWAKE` | `1` | `0` lets a Mac sleep while tasks are waiting |
 
 ## Import projects
 
@@ -59,8 +60,16 @@ A start time is the earliest a task can start. It still waits for a free slot, f
 for a paused provider. Several tasks that become ready together start by priority and then age.
 
 Agent Queue must be running and the computer awake. If not, the task starts as soon as both are true again.
-On a Mac, `caffeinate -i npm start` keeps it from going to sleep when idle. Closing a laptop's lid still
-puts it to sleep.
+See below for how that works on a Mac.
+
+## Keeping a Mac awake
+
+While a task is running, scheduled or waiting to start, Agent Queue keeps the Mac from going to sleep when idle,
+and the top of the page says so. The display can still turn off. Once nothing is left to run, the Mac can sleep again.
+A task that waits for one that failed does not count.
+
+It cannot wake a sleeping Mac, and closing a laptop's lid still puts it to sleep. A task scheduled for next week
+keeps the Mac awake until then. Set `AGENT_QUEUE_KEEP_AWAKE=0` to turn this off. On Linux it does nothing.
 
 ## Summary
 
