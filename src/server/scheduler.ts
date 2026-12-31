@@ -377,7 +377,10 @@ export class Scheduler {
       await Promise.all(tracking);
     }
     this.checkSignal(signal);
-    if (result.ok) return;
+    if (result.ok) {
+      this.store.updateRun(run.id, { output: result.message.trim() });
+      return;
+    }
     if (unavailable) {
       const now = Date.now();
       const until = unavailable.resetsAt ? Math.max(unavailable.resetsAt, now + 60_000) : now + DEFAULT_PAUSE_MS;

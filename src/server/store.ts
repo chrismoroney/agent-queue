@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS runs (
   diffSummary TEXT,
   checkResult TEXT,
   checkOutput TEXT NOT NULL DEFAULT '',
+  output TEXT NOT NULL DEFAULT '',
   usage TEXT,
   error TEXT NOT NULL DEFAULT '',
   pid INTEGER,
@@ -141,6 +142,14 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
     const added = { mergedAt: 'INTEGER', archivedAt: 'INTEGER', startAt: 'INTEGER', repeat: 'TEXT', repeatFrom: 'INTEGER', pushedAt: 'INTEGER' };
     for (const [column, type] of Object.entries(added)) {
       if (!existing.includes(column)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${column} ${type}`);
+    }
+    if (!this.db.prepare('PRAGMA table_info(runs)').all().some((c) => c.name === 'output')) {
+      // An agent's last message is its final answer, if it got to the end.
+      this.db.exec(`BEGIN;
+        ALTER TABLE runs ADD COLUMN output TEXT NOT NULL DEFAULT '';
+        UPDATE runs SET output=COALESCE((SELECT text FROM logs WHERE runId=runs.id AND kind='agent' ORDER BY id DESC LIMIT 1), '')
+          WHERE status IN ('succeeded', 'check_failed');
+        COMMIT`);
     }
   }
 

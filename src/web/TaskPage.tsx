@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardState, LogLine, Repeat, Run, Task } from '../shared/types.ts';
+import { Output } from './Output.tsx';
 import { RepeatField } from './RepeatField.tsx';
 import { call, useAction } from './api.ts';
 import { duration, fromField, PROVIDER_LABELS, REPEAT_LABELS, RUN_LABELS, startsLater, startText, statusLabel, time, toField, usageText } from './format.ts';
@@ -122,6 +123,8 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
         {task.worktree && <><dt>Worktree</dt><dd><code>{task.worktree}</code></dd></>}
         <dt>Prompt</dt><dd className="pre">{task.prompt}</dd>
       </dl>
+
+      <Output runs={runs} active={active} />
 
       <h3>Log</h3>
       <Log id={id} runs={runs} />

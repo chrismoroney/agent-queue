@@ -70,6 +70,14 @@ so keep things like `node_modules` in `.gitignore`.
 
 Worktrees stay until you archive the task. The branch is kept.
 
+## Output
+
+A task's page shows the agent's final answer under **Output**, above the log. For a review or a question, that is the
+whole result: ask for a report in the prompt, and tell the agent not to change any files. If the task ran more than
+once, the newest answer is shown and the earlier ones are below it.
+
+Pictures in an answer are not loaded, and only web links can be clicked, so opening one contacts no other site.
+
 ## Start times
 
 Set **Start at** when you add a task, and it stays queued until then. To change the time, or to start it now,

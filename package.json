@@ -18,6 +18,8 @@
     "fastify": "^5.12.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "tsx": "^4.23.18",
     "vite": "^8.4.6"
   },
