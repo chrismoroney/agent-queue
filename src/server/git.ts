@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, realpathSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { DiffSummary } from '../shared/types.ts';
 
@@ -41,6 +41,20 @@ export async function validateRepo(path: string, baseBranch: string): Promise<st
   if (realpathSync(top) !== realpathSync(path)) throw new Error(`Use the top folder of the repository: ${top}`);
   if (!(await branchExists(top, baseBranch))) throw new Error(`No local branch named "${baseBranch}" in ${top}`);
   return top;
+}
+
+/** The repository that a folder belongs to, even if it is a subfolder or a worktree of it. */
+export async function findRepo(folder: string): Promise<{ path: string; baseBranch: string } | null> {
+  const common = realpathSync(resolve(folder, (await git(folder, ['rev-parse', '--git-common-dir'])).trim()));
+  // Leaves out bare repositories and submodules, whose git folder is somewhere else.
+  if (basename(common) !== '.git') return null;
+  const path = dirname(common);
+  const remoteDefault = await git(path, ['symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD']).catch(() => '');
+  const candidates = [remoteDefault.trim().replace(/^origin\//, ''), 'main', 'master', await currentBranch(path)];
+  for (const baseBranch of candidates) {
+    if (baseBranch && (await branchExists(path, baseBranch))) return { path, baseBranch };
+  }
+  return null;
 }
 
 export async function branchTip(repo: string, branch: string) {

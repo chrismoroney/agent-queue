@@ -22,6 +22,15 @@ restart it after changing the server. `npm test` runs the tests.
 | `AGENT_QUEUE_PORT` | `4747` | Port on 127.0.0.1 |
 | `AGENT_QUEUE_HOME` | `~/.agent-queue` | Database, logs and worktrees |
 
+## Import projects
+
+On the Projects page, **Import from Claude Code** lists the git repositories you have used with Claude Code
+on this computer. It reads only folder paths from Claude Code's files, and nothing is added until you pick it.
+
+Tasks run in new worktrees, which have only the files that git tracks. If a project needs an untracked file
+such as `.env`, copy it in the setup command: `cp ~/code/my-project/.env . && npm ci`. Make sure git ignores it,
+or it will be committed with the task.
+
 ## How tasks run
 
 1. A branch `agent-queue/<id>-<title>` and its worktree are made from the project's base branch,

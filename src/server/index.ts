@@ -24,7 +24,7 @@ async function main() {
   const all: Provider[] = [new ClaudeProvider(), new CodexProvider(), new FakeProvider()];
   const providers: ProviderMap = new Map(all.map((p) => [p.id, p]));
   const scheduler = new Scheduler(store, providers, join(dataDir, 'worktrees'));
-  const app = buildApp({ store, scheduler, providers, port, webRoot: dev ? undefined : join(root, 'dist') });
+  const app = buildApp({ store, scheduler, providers, port, dataDir, webRoot: dev ? undefined : join(root, 'dist') });
 
   if (dev) {
     const { createServer } = await import('vite');

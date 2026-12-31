@@ -1,17 +1,23 @@
 import { useState, type FormEvent } from 'react';
 import type { BoardState, Project, ProjectInput, ProviderId } from '../shared/types.ts';
 import { call, useAction } from './api.ts';
+import { ImportProjects } from './ImportProjects.tsx';
 import { PROVIDER_LABELS } from './format.ts';
 
 export function Projects({ board }: { board: BoardState }) {
   const [editing, setEditing] = useState<number | 'new' | null>(board.projects.length ? null : 'new');
+  const [importing, setImporting] = useState(false);
   return (
     <>
       <div className="heading">
         <h2>Projects</h2>
-        {editing !== 'new' && <button onClick={() => setEditing('new')}>Add project</button>}
+        <div className="buttons">
+          {!importing && <button onClick={() => setImporting(true)}>Import from Claude Code</button>}
+          {editing !== 'new' && <button onClick={() => setEditing('new')}>Add project</button>}
+        </div>
       </div>
       {board.projects.length === 0 && <p className="muted">Add a git repository to start queueing tasks for it.</p>}
+      {importing && <ImportProjects onClose={() => setImporting(false)} />}
       {editing === 'new' && <ProjectForm board={board} onClose={() => setEditing(null)} />}
       {board.projects.map((p) => editing === p.id
         ? <ProjectForm key={p.id} board={board} project={p} onClose={() => setEditing(null)} />

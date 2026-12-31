@@ -16,13 +16,13 @@ export function Board({ board }: { board: BoardState }) {
       <div className="filters">
         <label className="inline">Project
           <select value={project} onChange={(e) => setProject(Number(e.target.value))}>
-            <option value={0}>All</option>
+            <option value={0}>All projects</option>
             {board.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
         <label className="inline">Provider
           <select value={provider} onChange={(e) => setProvider(e.target.value as ProviderId | '')}>
-            <option value="">All</option>
+            <option value="">All providers</option>
             {board.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>

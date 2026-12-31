@@ -27,7 +27,7 @@ it('has nothing new once cleared, except what finishes later', () => {
 
 it('remembers when it was cleared across restarts, and never clears the future', async () => {
   const h = new Harness();
-  const app = () => buildApp({ ...h, port: 4747 });
+  const app = () => buildApp({ ...h, dataDir: h.dir, port: 4747 });
   const headers = { host: '127.0.0.1:4747' };
   const clear = (since: unknown) => app().inject({ method: 'PUT', url: '/api/summary', headers, payload: { since } });
   const since = async () => (await app().inject({ url: '/api/state', headers })).json().summarySince;
