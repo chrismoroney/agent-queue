@@ -131,6 +131,8 @@ whether by a merge, a squash or a rebase. Agent Queue looks every minute, when y
 to its page, and when you click **Check for merges**. If it cannot reach GitHub, the board says why.
 By itself, it contacts GitHub only for projects with a pushed task branch. Looking never changes your branches or files.
 
+A task that you archived in the last day is still checked. Later, it is tagged if the merge is already known here.
+
 **Archive** hides a task from the board and summary and removes its worktree folder. The branch stays, and so does
 the folder if it holds uncommitted work. Tick **Show archived** to find a task again.
 

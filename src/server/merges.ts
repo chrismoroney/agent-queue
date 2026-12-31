@@ -4,6 +4,7 @@ import type { Store } from './store.ts';
 
 const EVERY_MS = 60_000;
 const MIN_GAP_MS = 10_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 /** Notices when task branches have been merged. It only looks: the user does the merging. */
 export class MergeWatcher {
@@ -60,7 +61,10 @@ export class MergeWatcher {
   /** Returns what went wrong, or ''. */
   private async checkProject(project: Project, tasks: Task[], everywhere: boolean): Promise<string> {
     const repo = project.repoPath;
-    const pushed = await Promise.all(tasks.map(async (t) => t.pushedAt !== null || git.wasPushed(repo, t.branch!)));
+    // Tasks are often archived right after the merge. Later, they are not worth contacting GitHub for,
+    // since some were archived because they will never be merged.
+    const recent = tasks.filter((t) => t.archivedAt === null || t.archivedAt > Date.now() - DAY_MS);
+    const pushed = await Promise.all(recent.map(async (t) => t.pushedAt !== null || git.wasPushed(repo, t.branch!)));
     let problem = '';
     if ((everywhere || pushed.includes(true)) && (await git.originUrls(repo)).length) {
       // Merges on this computer still count when GitHub cannot be reached.
@@ -88,4 +92,4 @@ export class MergeWatcher {
 }
 
 const mayBeMerged = (t: Task) =>
-  t.branch !== null && t.mergedAt === null && t.archivedAt === null && ['done', 'failed', 'needs_me'].includes(t.status);
+  t.branch !== null && t.mergedAt === null && ['done', 'failed', 'needs_me'].includes(t.status);
