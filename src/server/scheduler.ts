@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LogKind, Project, Run, RunStatus, Task, TaskStatus, Usage } from '../shared/types.ts';
 import * as git from './git.ts';
@@ -109,10 +110,23 @@ export class Scheduler {
   /** Queues a finished task again, on its existing branch, or on a new one if `fresh`. */
   retry(id: number, fresh: boolean) {
     this.store.updateTask(id, {
-      status: 'queued', statusReason: '', autoRetried: false, resumeAtCheck: false,
+      status: 'queued', statusReason: '', autoRetried: false, resumeAtCheck: false, mergedAt: null, archivedAt: null,
       ...(fresh && { branch: null, worktree: null, baseCommit: null, sessionId: null, setupDone: false }),
     });
     this.tick();
+  }
+
+  /**
+   * Takes a finished task off the board and removes its worktree, which can be large.
+   * The branch stays, and a retry makes the worktree again. Returns a note for the user
+   * if the folder had to stay.
+   */
+  async archive(task: Task): Promise<string> {
+    this.store.markTask(task.id, { archivedAt: Date.now() });
+    const { repoPath } = this.store.getProject(task.projectId)!;
+    if (!task.worktree || !existsSync(task.worktree)) return '';
+    return this.withRepoLock(repoPath, () => git.removeWorktree(repoPath, task.worktree!))
+      .then(() => '', (error: Error) => `Archived, but its worktree stays at ${task.worktree}. ${error.message}`);
   }
 
   isActive(id: number) { return this.active.has(id); }

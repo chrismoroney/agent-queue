@@ -54,6 +54,10 @@ export interface Task {
   autoRetried: boolean;
   /** Stopped while checking, so the agent need not run again. */
   resumeAtCheck: boolean;
+  /** When its branch was first seen to be merged. */
+  mergedAt: number | null;
+  /** When the user archived it, which takes it off the board. */
+  archivedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }

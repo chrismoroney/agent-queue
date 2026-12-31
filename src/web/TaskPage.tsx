@@ -9,6 +9,7 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
   const [details, setDetails] = useState<Details | null>(null);
   const [diff, setDiff] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [note, setNote] = useState('');
   const [pullRequestUrl, setPullRequestUrl] = useState('');
   const { busy, error, run } = useAction();
   const now = useNow();
@@ -40,7 +41,11 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
   const active = task.status === 'running' || task.status === 'checking';
   const retryable = task.status === 'failed' || task.status === 'needs_me';
   const lastCheck = runs.findLast((r) => r.checkResult !== null);
-  const canOpenPullRequest = !active && task.status !== 'queued' && !!runs.findLast((r) => r.diffSummary)?.diffSummary?.files;
+  const stopped = !active && task.status !== 'queued';
+  const canOpenPullRequest = !task.mergedAt && !task.archivedAt && stopped && !!runs.findLast((r) => r.diffSummary)?.diffSummary?.files;
+  const archive = (archived: boolean) => run(async () => {
+    setNote((await call<{ note: string }>('POST', `/api/tasks/${id}/archive`, { archived })).note);
+  });
   const openPullRequest = () => {
     // Opened right away, because browsers block a new tab that comes later.
     const tab = window.open('', '_blank');
@@ -69,6 +74,10 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
           )}
           {(active || task.status === 'queued') && <button className="danger" disabled={busy} onClick={() => act('cancel')}>Cancel</button>}
           {retryable && <button className="primary" disabled={busy} onClick={() => act('retry')}>Retry</button>}
+          {stopped && (task.archivedAt
+            ? <button disabled={busy} onClick={() => archive(false)}>Unarchive</button>
+            : <button className={task.mergedAt ? 'primary' : undefined} disabled={busy} onClick={() => archive(true)}
+                title="Hides this task and removes its worktree folder. The branch stays.">Archive</button>)}
           {retryable && task.branch && (
             <button disabled={busy} onClick={() => act('retry', { fresh: true })} title="Uses a new branch and keeps the old one">Start over</button>
           )}
@@ -78,6 +87,13 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
         <span className={`badge ${task.status}`}><span className="dot" />{statusLabel(task.status)}</span>
         {' '}{task.waitingFor || task.statusReason}
       </p>
+      {(task.mergedAt || task.archivedAt) && (
+        <p className="tags">
+          {task.mergedAt && <span className="tag merged">Merged into {project?.baseBranch}</span>}
+          {task.archivedAt && <span className="tag">Archived</span>}
+        </p>
+      )}
+      {note && <p className="notice warn" role="status">{note}</p>}
       {error && <p className="notice bad" role="alert">{error}</p>}
       {pullRequestUrl && (
         <p className="notice good" role="status">

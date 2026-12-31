@@ -7,6 +7,7 @@ import { PROVIDER_IDS } from '../shared/types.ts';
 import type { BoardState, LogLine, ProjectInput, ProviderId, ProviderState, Settings, Task } from '../shared/types.ts';
 import { findClaudeProjects, samePath } from './discover.ts';
 import { branchExists, diffText, validateRepo } from './git.ts';
+import type { MergeWatcher } from './merges.ts';
 import { preparePullRequest } from './pull-request.ts';
 import type { ProviderMap } from './providers/types.ts';
 import type { Scheduler } from './scheduler.ts';
@@ -21,6 +22,7 @@ class HttpError extends Error {
 export interface AppOptions {
   store: Store;
   scheduler: Scheduler;
+  merges: MergeWatcher;
   providers: ProviderMap;
   port: number;
   /** Where task worktrees and other data live. */
@@ -76,7 +78,7 @@ interface TaskBody {
   timeLimitMinutes: number;
 }
 
-export function buildApp({ store, scheduler, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
+export function buildApp({ store, scheduler, merges, providers, port, dataDir, webRoot }: AppOptions): FastifyInstance {
   const app = Fastify({
     forceCloseConnections: true,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allowUnionTypes: true } },
@@ -274,6 +276,27 @@ export function buildApp({ store, scheduler, providers, port, dataDir, webRoot }
     }
     scheduler.retry(task.id, request.body.fresh ?? false);
     return { ok: true };
+  });
+
+  app.post('/api/merges/check', async () => ({ problems: await merges.check(true) }));
+
+  app.post<{ Body: { archived: boolean } }>('/api/tasks/:id/archive', {
+    schema: {
+      params,
+      body: { type: 'object', additionalProperties: false, required: ['archived'], properties: { archived: { type: 'boolean' } } },
+    },
+  }, async (request) => {
+    const task = findTask(request);
+    if (!request.body.archived) {
+      store.markTask(task.id, { archivedAt: null });
+      return { note: '' };
+    }
+    if (task.status === 'queued' || scheduler.isActive(task.id)) throw new HttpError(409, 'Only a task that has stopped can be archived.');
+    const waiting = store.listTasks().filter((t) => t.dependsOn === task.id && t.status === 'queued');
+    if (task.status !== 'done' && waiting.length) {
+      throw new HttpError(409, `Task ${waiting[0]!.id} is still waiting for this one. Cancel that task first.`);
+    }
+    return { note: await scheduler.archive(task) };
   });
 
   app.post('/api/tasks/:id/pull-request', { schema: { params } }, async (request) => {

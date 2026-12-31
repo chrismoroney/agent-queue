@@ -23,7 +23,9 @@ async function git(cwd: string, args: string[], options: { timeout?: number; max
     const { stderr, stdout, message } = error as { stderr?: string; stdout?: string; message: string };
     // Some remote addresses have a password or token in them.
     const reason = (stderr || stdout || message).trim().replace(/:\/\/[^/@\s]+@/g, '://');
-    throw new Error(`git ${args[0]} failed: ${reason}`);
+    // Skips over any "-c name=value" options.
+    const command = args.find((arg, i) => arg !== '-c' && args[i - 1] !== '-c');
+    throw new Error(`git ${command} failed: ${reason}`);
   }
 }
 
@@ -67,6 +69,48 @@ export async function originUrls(repo: string): Promise<string[]> {
   const urls = await Promise.all([['config', '--get', 'remote.origin.url'], ['remote', 'get-url', 'origin']]
     .map((args) => git(repo, args).catch(() => '')));
   return urls.map((url) => url.trim()).filter(Boolean);
+}
+
+/** Whether this computer knows of a copy of the branch on the remote. */
+export const wasPushed = (repo: string, branch: string) =>
+  succeeds(repo, ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`]);
+
+/** Updates origin/<branch>, as any git app does. It changes no local branch and no files. */
+export async function fetchBranch(repo: string, branch: string) {
+  // This runs in the background, so SSH must fail rather than ask for a password.
+  const ownSsh = process.env.GIT_SSH_COMMAND || (await git(repo, ['config', '--get', 'core.sshCommand']).catch(() => ''));
+  const quiet = ownSsh ? [] : ['-c', 'core.sshCommand=ssh -o BatchMode=yes'];
+  await git(repo, [...quiet, 'fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], { timeout: 60_000 });
+}
+
+/** The latest known commits of a branch, here and on the remote. */
+export async function baseTips(repo: string, branch: string): Promise<string[]> {
+  const tips = await Promise.all([`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]
+    .map((ref) => git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => '')));
+  return [...new Set(tips.map((t) => t.trim()).filter(Boolean))];
+}
+
+/** Whether a commit's changes are in `base`, by a merge, a rebase or a squash. */
+export async function isMerged(repo: string, tip: string, base: string): Promise<boolean> {
+  if (await succeeds(repo, ['merge-base', '--is-ancestor', tip, base])) return true;
+  const out = (args: string[]) => git(repo, args).then((s) => s.trim(), () => '');
+  const fork = await out(['merge-base', tip, base]);
+  if (!fork) return false;
+  // Rebased: every commit has a twin with the same changes in base. "-" marks those.
+  const allThere = (cherry: string) => cherry !== '' && cherry.split('\n').every((line) => line.startsWith('-'));
+  if (allThere(await out(['cherry', base, tip]))) return true;
+  // Squashed: the branch as one commit has a twin. The commit made here is on no branch.
+  const squashed = await out(['-c', 'user.name=Agent Queue', '-c', 'user.email=agent-queue@localhost',
+    'commit-tree', '--no-gpg-sign', `${tip}^{tree}`, '-p', fork, '-m', 'squashed']);
+  if (squashed && allThere(await out(['cherry', base, squashed]))) return true;
+  // Merged with other edits around it: merging again would change nothing.
+  const merged = await out(['merge-tree', '--write-tree', base, tip]);
+  return merged !== '' && merged === (await out(['rev-parse', `${base}^{tree}`]));
+}
+
+/** Removes a worktree's folder, but not its branch. Git refuses if it holds uncommitted work. */
+export async function removeWorktree(repo: string, path: string) {
+  await git(repo, ['worktree', 'remove', path]);
 }
 
 /** Never forces, so it cannot overwrite work that is already on the remote. */
