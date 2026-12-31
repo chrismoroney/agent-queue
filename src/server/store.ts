@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   createdAt INTEGER NOT NULL,
   updatedAt INTEGER NOT NULL,
   mergedAt INTEGER,
-  archivedAt INTEGER
+  archivedAt INTEGER,
+  startAt INTEGER
 );
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -100,7 +101,8 @@ function toRow(values: object): Row {
 }
 
 export type NewTask = Pick<Task,
-  'projectId' | 'title' | 'prompt' | 'provider' | 'dependsOn' | 'independent' | 'priority' | 'timeLimitMinutes'>;
+  'projectId' | 'title' | 'prompt' | 'provider' | 'dependsOn' | 'independent' | 'priority' | 'timeLimitMinutes'>
+  & Partial<Pick<Task, 'startAt'>>;
 
 /** Emits 'change' when board data changes, and 'log' (line, taskId) for each new log line. */
 export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> {
@@ -133,7 +135,7 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
   /** Brings a database from an earlier version up to date. */
   private addMissingColumns() {
     const existing = this.db.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name);
-    for (const column of ['mergedAt', 'archivedAt']) {
+    for (const column of ['mergedAt', 'archivedAt', 'startAt']) {
       if (!existing.includes(column)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${column} INTEGER`);
     }
   }

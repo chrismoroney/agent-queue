@@ -50,6 +50,18 @@ so keep things like `node_modules` in `.gitignore`.
 
 Worktrees stay until you archive the task. The branch is kept.
 
+## Start times
+
+Set **Start at** when you add a task, and it stays queued until then. To change the time, or to start it now,
+open the task. Its branch is made when it starts, so it gets the base branch as it is on this computer at that moment.
+
+A start time is the earliest a task can start. It still waits for a free slot, for other tasks in its project and
+for a paused provider. Several tasks that become ready together start by priority and then age.
+
+Agent Queue must be running and the computer awake. If not, the task starts as soon as both are true again.
+On a Mac, `caffeinate -i npm start` keeps it from going to sleep when idle. Closing a laptop's lid still
+puts it to sleep.
+
 ## Summary
 
 The Summary page lists what finished or failed since you last cleared it, and every task that needs you.
@@ -115,4 +127,5 @@ curl http://127.0.0.1:4747/api/tasks \
 ```
 
 `project` is a name or id. Optional: `title`, `provider`, `dependsOn` (a task id),
-`independent`, `priority`, `timeLimitMinutes`.
+`independent`, `priority`, `timeLimitMinutes`,
+`startAt` (such as `2027-01-31T02:00`, in local time).
