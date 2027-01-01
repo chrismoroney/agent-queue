@@ -2,6 +2,7 @@ import { mkdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildApp } from './app.ts';
+import { autoPullRequest } from './auto-pull-request.ts';
 import { readProviderLimit } from './config.ts';
 import { ClaudeProvider } from './providers/claude.ts';
 import { CodexProvider } from './providers/codex.ts';
@@ -28,6 +29,7 @@ async function main() {
   const all: Provider[] = [new ClaudeProvider(), new CodexProvider(), new FakeProvider()];
   const providers: ProviderMap = new Map(all.filter((p) => !limit || limit.includes(p.id)).map((p) => [p.id, p]));
   const scheduler = new Scheduler(store, providers, join(dataDir, 'worktrees'));
+  scheduler.onDone = (taskId, runId) => autoPullRequest(store, taskId, runId);
   const merges = new MergeWatcher(store);
   const keepAwake = process.platform === 'darwin' && process.env.AGENT_QUEUE_KEEP_AWAKE !== '0'
     ? new KeepAwake(store) : undefined;

@@ -149,6 +149,12 @@ to the project's `origin` on GitHub with your usual git login, then opens GitHub
 title and prompt filled in. Nothing is created until you confirm it there. After a retry, use it again to push
 the new commits.
 
+To have this happen by itself, edit the project and tick **Push each finished task and open its pull request page**.
+It is off unless you turn it on. Each task that becomes Done with changes is then pushed, and its page opens in your
+default browser, also if Agent Queue's own page is closed. It sends the branch and the prompt to GitHub before you have
+looked at them, so leave it off where that is not allowed. Failed tasks, ones that need you and ones without changes
+are never pushed. If it does not work, the task is still done, its log says why, and the button is still there.
+
 ## Merged and archived tasks
 
 A finished task is marked **Merged** once its changes are in the project's base branch, here or on GitHub,

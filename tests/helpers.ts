@@ -97,7 +97,7 @@ export class Harness {
     const name = values.name ?? 'repo';
     return this.store.createProject({
       name, repoPath: values.repoPath ?? makeRepo(this.dir, name), baseBranch: 'main', setupCommand: '', checkCommand: '',
-      allowedProviders: ['fake'], defaultProvider: 'fake', ...values,
+      allowedProviders: ['fake'], defaultProvider: 'fake', autoPullRequest: false, ...values,
     });
   }
 

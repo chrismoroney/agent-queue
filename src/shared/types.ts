@@ -28,10 +28,12 @@ export interface Project {
   checkCommand: string;
   allowedProviders: ProviderId[];
   defaultProvider: ProviderId;
+  /** Push each finished task and open its pull request page without being asked. */
+  autoPullRequest: boolean;
 }
 export type ProjectInput = Omit<Project, 'id'>;
 /** A repository that could be added as a project. */
-export type FoundProject = Omit<ProjectInput, 'allowedProviders' | 'defaultProvider'>;
+export type FoundProject = Omit<ProjectInput, 'allowedProviders' | 'defaultProvider' | 'autoPullRequest'>;
 
 export interface Task {
   id: number;

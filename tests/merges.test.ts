@@ -202,7 +202,7 @@ it('upgrades a database from before these columns', () => {
   old.close();
   const store = new Store(file);
   const p = store.createProject({
-    name: 'p', repoPath: '/', baseBranch: 'main', setupCommand: '', checkCommand: '', allowedProviders: ['fake'], defaultProvider: 'fake',
+    name: 'p', repoPath: '/', baseBranch: 'main', setupCommand: '', checkCommand: '', allowedProviders: ['fake'], defaultProvider: 'fake', autoPullRequest: false,
   });
   const t = store.createTask({
     projectId: p.id, title: 't', prompt: 'p', provider: 'fake', dependsOn: null, independent: false, priority: 0, timeLimitMinutes: 1,

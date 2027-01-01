@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS projects (
   setupCommand TEXT NOT NULL,
   checkCommand TEXT NOT NULL,
   allowedProviders TEXT NOT NULL,
-  defaultProvider TEXT NOT NULL
+  defaultProvider TEXT NOT NULL,
+  autoPullRequest INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS tasks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,7 +79,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
 const JSON_COLUMNS = new Set(['allowedProviders', 'diffSummary', 'usage']);
-const BOOL_COLUMNS = new Set(['independent', 'setupDone', 'autoRetried', 'resumeAtCheck']);
+const BOOL_COLUMNS = new Set(['independent', 'setupDone', 'autoRetried', 'resumeAtCheck', 'autoPullRequest']);
 const MAX_LOG_TEXT = 20_000;
 
 type Row = Record<string, SQLInputValue>;
@@ -142,6 +143,9 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
     const added = { mergedAt: 'INTEGER', archivedAt: 'INTEGER', startAt: 'INTEGER', repeat: 'TEXT', repeatFrom: 'INTEGER', pushedAt: 'INTEGER' };
     for (const [column, type] of Object.entries(added)) {
       if (!existing.includes(column)) this.db.exec(`ALTER TABLE tasks ADD COLUMN ${column} ${type}`);
+    }
+    if (!this.db.prepare('PRAGMA table_info(projects)').all().some((c) => c.name === 'autoPullRequest')) {
+      this.db.exec('ALTER TABLE projects ADD COLUMN autoPullRequest INTEGER NOT NULL DEFAULT 0');
     }
     if (!this.db.prepare('PRAGMA table_info(runs)').all().some((c) => c.name === 'output')) {
       // An agent's last message is its final answer, if it got to the end.
