@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { BoardState, Project, ProjectInput, ProviderId } from '../shared/types.ts';
 import { call, useAction } from './api.ts';
+import { ConnectAgents } from './ConnectAgents.tsx';
 import { ImportProjects } from './ImportProjects.tsx';
 import { PROVIDER_LABELS } from './format.ts';
 
@@ -42,6 +43,7 @@ export function Projects({ board }: { board: BoardState }) {
             </dl>
           </section>
         ))}
+      {board.projects.length > 0 && <ConnectAgents tool={board.agentTool} providers={board.providers.map((p) => p.id)} />}
     </>
   );
 }

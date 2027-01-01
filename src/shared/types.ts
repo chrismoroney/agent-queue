@@ -4,7 +4,8 @@ export type ProviderId = (typeof PROVIDER_IDS)[number];
 export const REPEATS = ['daily', 'weekdays', 'weekly'] as const;
 export type Repeat = (typeof REPEATS)[number];
 
-export type TaskStatus = 'queued' | 'running' | 'checking' | 'done' | 'failed' | 'needs_me';
+/** A suggested task came from an agent, and does nothing until the user approves it. */
+export type TaskStatus = 'suggested' | 'queued' | 'running' | 'checking' | 'done' | 'failed' | 'needs_me';
 
 export type RunStatus =
   | 'running'
@@ -143,6 +144,8 @@ export interface BoardState {
   mergeProblems: string[];
   /** Whether this computer is limited to the listed providers. */
   limited: boolean;
+  /** Where the tool is that lets agents suggest tasks. */
+  agentTool: string;
 }
 
 export interface Settings {

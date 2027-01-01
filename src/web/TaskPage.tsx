@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardState, LogLine, Repeat, Run, Task } from '../shared/types.ts';
 import { Output } from './Output.tsx';
+import { Suggestion } from './Suggestion.tsx';
 import { RepeatField } from './RepeatField.tsx';
 import { call, useAction } from './api.ts';
 import { duration, fromField, PROVIDER_LABELS, REPEAT_LABELS, RUN_LABELS, startsLater, startText, statusLabel, time, toField, usageText } from './format.ts';
@@ -44,7 +45,7 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
   const active = task.status === 'running' || task.status === 'checking';
   const retryable = task.status === 'failed' || task.status === 'needs_me';
   const lastCheck = runs.findLast((r) => r.checkResult !== null);
-  const stopped = !active && task.status !== 'queued';
+  const stopped = !active && task.status !== 'queued' && task.status !== 'suggested';
   const canOpenPullRequest = !task.mergedAt && !task.archivedAt && stopped && !!runs.findLast((r) => r.diffSummary)?.diffSummary?.files;
   const archive = (archived: boolean) => run(async () => {
     setNote((await call<{ note: string }>('POST', `/api/tasks/${id}/archive`, { archived })).note);
@@ -115,7 +116,9 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
         </p>
       )}
 
-      <dl className="panel">
+      {task.status === 'suggested' && project && <Suggestion task={task} project={project} board={board} />}
+
+      {task.status !== 'suggested' && <><dl className="panel">
         <dt>Project</dt><dd>{project?.name}</dd>
         <dt>Provider</dt><dd>{PROVIDER_LABELS[task.provider]}</dd>
         {task.dependsOn && <><dt>Depends on</dt><dd><a href={`#/task/${task.dependsOn}`}>Task {task.dependsOn}</a></dd></>}
@@ -127,7 +130,7 @@ export function TaskPage({ id, board }: { id: number; board: BoardState }) {
       <Output runs={runs} active={active} />
 
       <h3>Log</h3>
-      <Log id={id} runs={runs} />
+      <Log id={id} runs={runs} /></>}
 
       {lastCheck && (
         <>
