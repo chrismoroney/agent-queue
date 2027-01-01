@@ -38,6 +38,7 @@ export function Projects({ board }: { board: BoardState }) {
               <dt>Providers</dt>
               <dd>{p.allowedProviders.map((id) => PROVIDER_LABELS[id] + (id === p.defaultProvider ? ' (default)' : '')
                 + (board.providers.some((b) => b.id === id) ? '' : ' (turned off on this computer)')).join(', ')}</dd>
+              {p.autoPullRequest && <><dt>Pull requests</dt><dd>Pushed and opened when a task is done</dd></>}
             </dl>
           </section>
         ))}
@@ -52,7 +53,7 @@ function ProjectForm({ board, project, onClose }: { board: BoardState; project?:
     if (!project) {
       return {
         name: '', repoPath: '', baseBranch: 'main', setupCommand: '', checkCommand: '',
-        allowedProviders: real.length ? real : [first], defaultProvider: first,
+        allowedProviders: real.length ? real : [first], defaultProvider: first, autoPullRequest: false,
       };
     }
     const { id: _, ...input } = project;
@@ -112,6 +113,13 @@ function ProjectForm({ board, project, onClose }: { board: BoardState; project?:
             {form.allowedProviders.map((id) => <option key={id} value={id}>{PROVIDER_LABELS[id]}</option>)}
           </select>
         </label>
+      </div>
+      <div>
+        <label className="inline">
+          <input type="checkbox" checked={form.autoPullRequest} onChange={(e) => set({ autoPullRequest: e.target.checked })} />
+          Push each finished task and open its pull request page
+        </label>
+        <p className="muted">Sends the branch and the prompt to GitHub without asking you first. You still create the pull request yourself.</p>
       </div>
       {error && <p className="notice bad" role="alert">{error}</p>}
       <div className="buttons">

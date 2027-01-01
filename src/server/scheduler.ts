@@ -28,6 +28,8 @@ export class Scheduler {
   private timer: NodeJS.Timeout | undefined;
   private accepting = false;
   private lastTick = Date.now();
+  /** Called when a task is done and has changes. Must not throw. */
+  onDone: ((taskId: number, runId: number) => Promise<void>) | undefined;
 
   constructor(
     private store: Store,
@@ -237,6 +239,7 @@ export class Scheduler {
         status: 'done', resumeAtCheck: false,
         statusReason: diffSummary?.files ? '' : 'Finished without changing any files.',
       });
+      if (diffSummary?.files) await this.onDone?.(taskId, run.id);
     } catch (error) {
       await this.handleStop(taskId, project, run, signal, error as Error);
     }

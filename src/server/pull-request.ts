@@ -6,7 +6,8 @@ const MAX_PROMPT = 2000;
 /**
  * Pushes one task's branch and returns the address of GitHub's page for opening a
  * pull request from it. The user reviews and creates the pull request there. This
- * is the only place that pushes, and it only runs when the user asks.
+ * is the only place that pushes. It runs when the user clicks the button, or when a
+ * task is done in a project where the user turned that on.
  */
 export async function preparePullRequest(project: Project, task: Task): Promise<string> {
   const { branch, baseCommit } = task;

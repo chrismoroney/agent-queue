@@ -54,6 +54,7 @@ const projectBody = {
     checkCommand: { type: 'string', default: '' },
     allowedProviders: { type: 'array', items: provider, minItems: 1, uniqueItems: true },
     defaultProvider: provider,
+    autoPullRequest: { type: 'boolean', default: false },
   },
 } as const;
 
