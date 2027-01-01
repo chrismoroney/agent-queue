@@ -1,6 +1,7 @@
 import type { Repeat, ProviderId, Run, RunStatus, TaskStatus, Usage, Task } from '../shared/types.ts';
 
 export const STATUSES: { id: TaskStatus; label: string }[] = [
+  { id: 'suggested', label: 'Suggested' },
   { id: 'queued', label: 'Queued' },
   { id: 'running', label: 'Running' },
   { id: 'checking', label: 'Checking' },

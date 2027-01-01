@@ -73,13 +73,13 @@ dl.panel { display: grid; }
 dt { color: var(--muted); }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.board { display: grid; grid-template-columns: repeat(6, minmax(190px, 1fr)); gap: 12px; overflow-x: auto; align-items: start; }
+.board { display: grid; grid-template-columns: repeat(var(--columns), minmax(190px, 1fr)); gap: 12px; overflow-x: auto; align-items: start; }
 .column { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .column h2 { font-size: 0.95rem; display: flex; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .count { margin-left: auto; color: var(--muted); font-weight: 400; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
 .running .dot, .checking .dot { background: var(--accent); }
-.needs_me .dot { background: var(--warn); }
+.needs_me .dot, .suggested .dot { background: var(--warn); }
 .failed .dot { background: var(--bad); }
 .done .dot { background: var(--good); }
 .badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; margin-right: 8px; }

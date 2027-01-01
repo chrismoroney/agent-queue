@@ -107,7 +107,7 @@ function toRow(values: object): Row {
 
 export type NewTask = Pick<Task,
   'projectId' | 'title' | 'prompt' | 'provider' | 'dependsOn' | 'independent' | 'priority' | 'timeLimitMinutes'>
-  & Partial<Pick<Task, 'startAt' | 'repeat' | 'repeatFrom'>>;
+  & Partial<Pick<Task, 'startAt' | 'repeat' | 'repeatFrom' | 'status' | 'statusReason'>>;
 
 /** Emits 'change' when board data changes, and 'log' (line, taskId) for each new log line. */
 export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> {
@@ -208,6 +208,12 @@ export class Store extends EventEmitter<{ change: []; log: [LogLine, number] }> 
     this.update('tasks', id, { ...values, updatedAt: Date.now() });
     this.emit('change');
     return this.getTask(id)!;
+  }
+
+  /** Only for a task that never ran, since runs and logs belong to one. */
+  deleteSuggestion(id: number) {
+    this.db.prepare("DELETE FROM tasks WHERE id=? AND status='suggested'").run(id);
+    this.emit('change');
   }
 
   /** Adds the next task in a series and passes the repeat on to it, so that one start never adds two. */

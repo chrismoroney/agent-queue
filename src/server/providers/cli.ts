@@ -25,7 +25,8 @@ const MAX_OUTPUT = 1500;
 /** Told to every agent, whichever CLI it runs in. */
 export const INSTRUCTIONS = `You are running unattended from a task queue, in a git worktree made for this task. \
 Nobody can answer questions, so make reasonable choices and say what you chose. \
-Stay on the current branch. Do not commit, merge, push, or delete branches: the queue commits your work when you finish.`;
+Stay on the current branch. Do not commit, merge, push, or delete branches: the queue commits your work when you finish. \
+Do all of the work yourself: do not send any of it to Agent Queue.`;
 
 export const shorten = (text: string) => (text.length > MAX_OUTPUT ? `${text.slice(0, MAX_OUTPUT)}\n…` : text);
 

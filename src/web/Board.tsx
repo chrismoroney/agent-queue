@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { BoardState, BoardTask, DiffSummary, ProviderId, Repeat } from '../shared/types.ts';
 import { RepeatField } from './RepeatField.tsx';
 import { call, useAction } from './api.ts';
@@ -26,6 +26,7 @@ export function Board({ board }: { board: BoardState }) {
       if (note) setNotes((n) => [...n, note]);
     }
   });
+  const columns = STATUSES.filter((s) => s.id !== 'suggested' || tasks.some((t) => t.status === s.id));
   const projectName = (id: number) => board.projects.find((p) => p.id === id)?.name ?? '';
 
   return (
@@ -60,8 +61,8 @@ export function Board({ board }: { board: BoardState }) {
         <p className="notice warn" role="status" key={problem}><span>Could not check GitHub for merges. {problem}</span></p>
       ))}
       {notes.map((note) => <p className="muted" role="status" key={note}>{note}</p>)}
-      <div className="board">
-        {STATUSES.map(({ id, label }) => {
+      <div className="board" style={{ '--columns': columns.length } as CSSProperties}>
+        {columns.map(({ id, label }) => {
           let column = tasks.filter((t) => t.status === id);
           // Queued tasks stay in the order they will run, with scheduled ones after them. The rest show the latest first.
           if (id === 'queued') column = column.sort((a, b) => (startsLater(a) ?? 0) - (startsLater(b) ?? 0));
@@ -165,7 +166,7 @@ function QuickAdd({ board }: { board: BoardState }) {
           <label className="grow">Depends on
             <select value={form.dependsOn} onChange={(e) => set({ dependsOn: Number(e.target.value) })}>
               <option value={0}>Nothing: start from {project.baseBranch}</option>
-              {board.tasks.filter((t) => t.projectId === project.id && !t.archivedAt).sort((a, b) => b.id - a.id)
+              {board.tasks.filter((t) => t.projectId === project.id && !t.archivedAt && t.status !== 'suggested').sort((a, b) => b.id - a.id)
                 .map((t) => <option key={t.id} value={t.id}>#{t.id} {t.title}</option>)}
             </select>
           </label>

@@ -78,6 +78,22 @@ once, the newest answer is shown and the earlier ones are below it.
 
 Pictures in an answer are not loaded, and only web links can be clicked, so opening one contacts no other site.
 
+## Tasks from your agents
+
+Claude Code and Codex can send work here while you talk to them in a project. Open **Let your coding agents suggest
+tasks** on the Projects page for the command that connects them. Then ask, such as "queue a task to add dark mode".
+
+- Each task waits in the **Suggested** column. Open it to read, change, schedule, approve or dismiss it.
+  Nothing runs before you approve it.
+- An agent reaches only the project whose folder it works in. It can list that project's tasks and read their
+  prompts and answers, so an agent should not be used in a project that does not allow it.
+- Agents that Agent Queue itself started cannot suggest tasks.
+- It works only on this computer, while Agent Queue is running. If you use another `AGENT_QUEUE_PORT`, the tool
+  needs the same variable.
+
+The approval keeps helpful agents from filling your queue. It is not protection against hostile software: any program
+that runs as you on this computer can use Agent Queue's own API.
+
 ## Start times
 
 Set **Start at** when you add a task, and it stays queued until then. To change the time, or to start it now,

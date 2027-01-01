@@ -2,11 +2,12 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { PROVIDER_IDS, REPEATS } from '../shared/types.ts';
 import type { BoardState, LogLine, ProjectInput, ProviderId, ProviderState, Repeat, Settings, Task } from '../shared/types.ts';
 import { findClaudeProjects, samePath } from './discover.ts';
 import { branchExists, diffText, validateRepo } from './git.ts';
+import { addAgentApi } from './agent-api.ts';
 import type { KeepAwake } from './keep-awake.ts';
 import type { MergeWatcher } from './merges.ts';
 import { preparePullRequest } from './pull-request.ts';
@@ -15,6 +16,7 @@ import type { Scheduler } from './scheduler.ts';
 import type { Store } from './store.ts';
 
 const MAX_DIFF = 1_000_000;
+const AGENT_TOOL = resolve(import.meta.dirname, '../../agent-tool.js');
 
 class HttpError extends Error {
   constructor(readonly statusCode: number, message: string) { super(message); }
@@ -150,6 +152,11 @@ export function buildApp({ store, scheduler, merges, keepAwake, limited = false,
     return { id: p.id, label: p.label, pausedUntil: pause?.until ?? null, pauseReason: pause?.reason ?? '' };
   });
 
+  /** So that a suggestion can always be dismissed without leaving a queued task behind. */
+  const mustBeApproved = (taskId: number | null | undefined) => {
+    if (taskId && store.getTask(taskId)?.status === 'suggested') throw new HttpError(409, `Approve task ${taskId} first, because this one builds on it.`);
+  };
+
   const waitingFor = (task: Task) => (task.status === 'queued' ? scheduler.waitingFor(task) : '');
 
   // Board
@@ -166,6 +173,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, limited = false,
       keepingAwake: keepAwake?.active ?? false,
       mergeProblems: merges.problems,
       limited,
+      agentTool: AGENT_TOOL,
     };
   });
 
@@ -259,6 +267,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, limited = false,
     if (body.dependsOn && store.getTask(body.dependsOn)?.projectId !== project.id) {
       throw new HttpError(400, 'A task can only depend on a task in the same project.');
     }
+    mustBeApproved(body.dependsOn);
     const startAt = parseStart(body.startAt);
     if (body.repeat && startAt === null) throw new HttpError(400, 'A repeating task needs a start time.');
     if (body.repeat && body.dependsOn) throw new HttpError(400, 'A repeating task cannot depend on another task.');
@@ -279,6 +288,41 @@ export function buildApp({ store, scheduler, merges, keepAwake, limited = false,
     scheduler.tick();
     reply.code(201);
     return store.getTask(task.id);
+  });
+
+  // Suggestions from agents
+  addAgentApi(app, { store, providers, dataDir, turnedOff });
+
+  app.post<{ Body: { title: string; prompt: string; provider: ProviderId; startAt?: string | null } }>('/api/tasks/:id/approve', {
+    schema: {
+      params,
+      body: {
+        type: 'object', additionalProperties: false, required: ['title', 'prompt', 'provider'],
+        properties: { title: name, prompt: taskBody.properties.prompt, provider, startAt },
+      },
+    },
+  }, async (request) => {
+    const task = findTask(request);
+    if (task.status !== 'suggested') throw new HttpError(409, 'This task is not waiting for approval.');
+    const project = store.getProject(task.projectId)!;
+    const { title, prompt, provider: chosen } = request.body;
+    if (!project.allowedProviders.includes(chosen)) throw new HttpError(400, `${project.name} does not allow the ${chosen} provider.`);
+    if (!providers.has(chosen)) throw new HttpError(400, turnedOff(chosen));
+    mustBeApproved(task.dependsOn);
+    store.updateTask(task.id, {
+      title: title.trim(), prompt: prompt.trim(), provider: chosen, startAt: parseStart(request.body.startAt), status: 'queued', statusReason: '',
+    });
+    scheduler.tick();
+    return { ok: true };
+  });
+
+  app.post('/api/tasks/:id/dismiss', { schema: { params } }, async (request) => {
+    const task = findTask(request);
+    if (task.status !== 'suggested') throw new HttpError(409, 'This task is not waiting for approval.');
+    const next = store.listTasks().find((t) => t.dependsOn === task.id);
+    if (next) throw new HttpError(409, `Task ${next.id} builds on this one. Dismiss that one first.`);
+    store.deleteSuggestion(task.id);
+    return { ok: true };
   });
 
   app.get('/api/tasks/:id', { schema: { params } }, async (request) => {
@@ -373,7 +417,7 @@ export function buildApp({ store, scheduler, merges, keepAwake, limited = false,
       store.markTask(task.id, { archivedAt: null });
       return { note: '' };
     }
-    if (task.status === 'queued' || scheduler.isActive(task.id)) throw new HttpError(409, 'Only a task that has stopped can be archived.');
+    if (task.status === 'suggested' || task.status === 'queued' || scheduler.isActive(task.id)) throw new HttpError(409, 'Only a task that has stopped can be archived.');
     const waiting = store.listTasks().filter((t) => t.dependsOn === task.id && t.status === 'queued');
     if (task.status !== 'done' && waiting.length) {
       throw new HttpError(409, `Task ${waiting[0]!.id} is still waiting for this one. Cancel that task first.`);
